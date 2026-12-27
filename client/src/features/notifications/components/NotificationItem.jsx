@@ -1,7 +1,11 @@
 import timeAgo from '../../../utils/timeAgo.js';
 import { Link } from 'react-router-dom';
+
 export default function NotificationItem({ notification, act, onClose }) {
   const path = `/notifications/${notification.id}`;
+  const request = ['item_request', 'feature_request', 'service_person_invitation'].includes(notification.type);
+  const actions = notification.data?.actions;
+  const canAccept = !notification.response && (Array.isArray(actions) ? actions.includes('accept') : request);
 
   return (
     <article className={`notification-item ${notification.read_at ? '' : 'notification-unread'}`}>
@@ -10,9 +14,18 @@ export default function NotificationItem({ notification, act, onClose }) {
         <strong>{notification.title}</strong>
         <div className="notification-rich rich-text" dangerouslySetInnerHTML={{ __html: notification.message }} />
         {notification.data?.startsAt && <small>Starts {new Date(notification.data.startsAt).toLocaleString()}</small>}
-        <small>{timeAgo(notification.created_at)}</small>
+        <small className="notification-meta">
+          {timeAgo(notification.created_at)}
+          {!notification.read_at && <button onClick={() => act(`${path}/read`)}>Mark read</button>}
+        </small>
       </div>
       <div className="notification-actions">
+        <button title="Move to Trash" onClick={() => act(`${path}/trash`)}>Remove</button>
+        {canAccept && (
+          <button className="notification-accept" onClick={() => act(`${path}/respond`, {
+            method: 'POST', body: JSON.stringify({ decision: 'accept' }),
+          })}>Accept</button>
+        )}
         {notification.type === 'shop_order' && (
           <Link onClick={onClose} to={notification.data?.businessId
             ? `/payments?view=business&businessId=${notification.data.businessId}`
@@ -30,7 +43,7 @@ export default function NotificationItem({ notification, act, onClose }) {
             {notification.data.action === 'verify' ? 'View shop' : 'Verify business'}
           </Link>
         )}
-        {!notification.response && ['item_request', 'feature_request', 'service_person_invitation'].includes(notification.type) &&
+        {!notification.response && request &&
           <Link to={`/requests/${notification.id}`} onClick={onClose}>Review request</Link>}
         {notification.type === 'service_booking' && notification.data?.businessId && <Link className="button button-small" to={`/services?businessId=${notification.data.businessId}`}>Open service page</Link>}
         {notification.type === 'reminder' && notification.data?.businessId && (
@@ -39,9 +52,7 @@ export default function NotificationItem({ notification, act, onClose }) {
         {notification.type === 'reminder' && (
           <Link onClick={onClose} to="/reminders">Manage reminders</Link>
         )}
-        {!notification.read_at && <button onClick={() => act(`${path}/read`)}>Mark read</button>}
-        {notification.response && <small>Responded: {notification.response}</small>}
-        <button onClick={() => act(`${path}/trash`)}>Trash</button>
+        {notification.response && <small>{notification.response === 'accept' ? 'Accepted' : 'Declined'}</small>}
       </div>
     </article>
   );
