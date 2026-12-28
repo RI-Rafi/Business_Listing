@@ -43,7 +43,7 @@ Run `npm run db:migrate` when updating an existing installation. Migration 014 a
 
 ## Service history and salary
 
-Run `npm run db:migrate` to apply the service history, salary and rating migrations through `025_service_ratings.sql`. The app calculates wages in BDT, records cash payments and supports free online simulations.
+Run `npm run db:migrate` to apply the service history, salary and rating migrations through `026_public_work_history.sql`. The app calculates wages in BDT, records cash payments and supports free online simulations.
 
 1. **Owner** — Open **Profile → Edit profile** on the business card. Set the service seat limit and click **Save settings**. Enter another registered account’s email, choose a free seat, enter the hourly rate and send the invitation.
 2. **Employee** — Accept the invitation in **Services** or through notifications. Use **Clock in at store** or **Selling products** to record work. Use **Clock out** for a break or when leaving, even if the browser will be closed. Availability alone is unpaid.
@@ -54,7 +54,9 @@ Run `npm run db:migrate` to apply the service history, salary and rating migrati
 
 ### Finding members and rating completed services
 
-- Sign in and open **People** to find active Local Listing members by part of a name, a full email address, a Local Listing ID or a profile link. Use **Profile → Public profile → Copy profile link** to share your profile. Search results do not list email addresses.
+- Sign in and open **People** to find active Local Listing members by part of a name, a full email address, a Local Listing ID or a profile link. Matches appear as you type, starting at two characters for names or four for ID prefixes. Select a suggestion with the arrow keys and Enter, or press Escape to dismiss it. Use **Profile → Public profile → Copy profile link** to share your profile. Search results do not list email addresses.
+- Choose **People → By business**, start typing a business name, then select a suggested location to narrow the results to that shop. Leave the name unselected to see people across all matching businesses. Filter by **Today**, **Last 7 days**, **This month**, or a custom date range. Either date can be left open. For a single day, set **From** and **To** to the same date. Completed services, store shifts and sales shifts count on each Dhaka calendar day they overlap. Each member appears once with links to matching public histories.
+- **Profile → Service history** lets workers decide which businesses appear in searches. When an assignment ends, its history becomes private. Former workers can publish it again with **Public service history for this business**. Accepting a new assignment there starts with a private history.
 - As the customer, book a service. Once the worker marks it **Completed** or the service timer ends, choose one to five stars at the shop or in **Services → Services received** and press **Submit**. Each completed booking accepts one score from its customer.
 - Shop listings and experience cards show the worker’s average and rating count at that business. Public profiles show the overall average and star distribution across businesses. Ratings remain public when a worker keeps their service history private. Only shared histories appear on the profile.
 - **Profile → Service history → Copy profile link** and the QR on the PNG both lead to the public profile. Generate the card from the deployed site for an externally reachable link. A link generated on localhost points to the viewer’s own device.

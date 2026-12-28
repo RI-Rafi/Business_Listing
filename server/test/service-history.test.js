@@ -102,6 +102,10 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   await db.query(balances.replace('CREATE TABLE', 'CREATE TEMP TABLE'));
   const ratings = await readFile(new URL('../../database/migrations/025_service_ratings.sql', import.meta.url), 'utf8');
   await db.query(ratings.replace('BEGIN;', '').replace('COMMIT;', ''));
+  const shares = await readFile(new URL('../../database/migrations/026_public_work_history.sql', import.meta.url), 'utf8');
+  await db.query(shares.replace('BEGIN;', '').replace('COMMIT;', '')
+    .replace('CREATE TABLE', 'CREATE TEMP TABLE').replace('CREATE OR REPLACE VIEW', 'CREATE TEMP VIEW')
+    .replaceAll('clear_former_history_share()', 'pg_temp.clear_former_history_share()'));
   t.mock.method(pool, 'query', (sql, args) => db.query(sql, args));
   const tx = { BEGIN: 'SAVEPOINT action', COMMIT: 'RELEASE SAVEPOINT action', ROLLBACK: 'ROLLBACK TO SAVEPOINT action' };
   t.mock.method(pool, 'connect', async () => ({
@@ -531,7 +535,27 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   await api(owner,staff+'/'+id,'DELETE');
   assert.equal((await api(null,'/users/'+worker)).ratings.average,4);
   assert.equal((await api(owner,employees)).data[0].jobs,1);
-  assert.equal((await history()).data.find(r=>r.business_id===shop).jobs,1);
+  await t.test('former workers can publish their completed work without becoming bookable again', async () => {
+    const former = async () => (await history()).data.find(r => r.business_id===shop);
+    const visibility = '/service-people/history/'+shop+'/visibility';
+    const find = () => api(customer,'/users/search','POST',{mode:'business',term:'Salon'});
+    const hidden = await former();
+    assert.equal(hidden.jobs,1);
+    assert.equal(hidden.history_public,false);
+    assert.deepEqual((await find()).data,[]);
+    const published = await api(worker,visibility,'PATCH',{visible:true});
+    const shared = await former();
+    assert.equal(shared.id,null);
+    assert.equal(shared.experience_id,published.experience_id);
+    assert.equal(shared.history_public,true);
+    const match = (await find()).data[0];
+    assert.equal(match.id,worker);
+    assert.equal(match.experience[0].id,shared.experience_id);
+    assert.doesNotMatch(JSON.stringify(match),/salary|payments|hourly_wage|Buyer|customer|email|started_at/);
+    assert.deepEqual((await api(null,staff)).data,[]);
+    await api(worker,visibility,'PATCH',{visible:false});
+    assert.deepEqual((await find()).data,[]);
+  });
   const salariesPath = '/payments/salary/mine';
   await api(null, salariesPath, 'GET', undefined, 401);
   assert.deepEqual((await api(owner, salariesPath+'?workerId='+worker)).data, []);
