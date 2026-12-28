@@ -1,0 +1,19 @@
+.rating-summary { display: inline-block; color: #243f65; font-size: .93rem; font-weight: 700; }
+.rating-summary span:first-child { color: #b06300; }
+.rating-summary span + span { font-size: .88rem; font-weight: 500; }
+.rate-service { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: end; }
+.rate-service fieldset { border: 0; margin: 0; padding: 0; }
+.rate-service legend { padding: 0; font-size: .88rem; font-weight: 650; }
+.rate-service label { display: inline-block; position: relative; cursor: pointer; }
+.rate-service input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rate-service label span { display: block; color: #718198; font-size: 1.9rem; width: 2.1rem; line-height: 2.5rem; text-align: center; }
+.rate-service label.filled span { color: #b06300; }
+.rate-service input:focus-visible + span { outline: 2px solid var(--blue); border-radius: .3rem; }
+.rate-service small { width: 100%; }
+.rate-service button:disabled { opacity: .58; cursor: default; }
+.service-person .recent-service { flex: 1 0 100%; padding-top: .65rem; border-top: 1px solid #17345f24; }
+.received-services > header, .received-service { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem; align-items: center; }
+.received-services h2 { margin: 0; }
+.received-service { padding: 1rem 0; border-top: 1px solid var(--line); margin-top: 1rem; }
+.received-service > div { flex: 1 1 14rem; }
+.received-service .rate-service { flex: 0 1 23rem; }

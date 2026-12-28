@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../../api/http.js';
 import ProductPhotoPicker, { productFormData } from './ProductPhotoPicker.jsx';
-import ProductPhotoGallery, { InspectItemPhotos, ItemThumbnail } from './ProductPhotoGallery.jsx';
+import ProductPhotoGallery, { InspectItemPhotos, ItemThumbnail, useItemInspection } from './ProductPhotoGallery.jsx';
 import ListingFields from '../../listed-categories/ListingFields.jsx';
 import { isHaircutShop } from '../../listed-categories/catalog.js';
 
 const emptyItem = { name: '', description: '', price: '', stockQuantity: '0', category: '' };
 
 export default function OwnerProductManager({ businessId, businessCategory }) {
+  const inspection = useItemInspection(businessId, null);
   const [panel, setPanel] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [products, setProducts] = useState([]);
@@ -174,7 +175,7 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
                       ? `Listed category · ${product.category || 'Haircut'}` : `Stock: ${product.stock_quantity}`}</p>
                     {product.description && <p>{product.description}</p>}
                   </div>
-                  <InspectItemPhotos businessId={businessId} product={product} />
+                  <InspectItemPhotos inspection={inspection} businessId={businessId} product={product} />
                 </div>
               )}
             </article>

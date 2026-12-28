@@ -4,7 +4,8 @@ import { query } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { requireAuth } from '../../middleware/auth.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
-import { acceptPayment, closeAttempt, completeOrder, createOrder, quote } from './payments.service.js';
+import { findOrderAttempt, finishOrderAttempt, closeAttempt, completeOrder, createOrder, quote } from './payments.service.js';
+import { sandboxRoutes } from './sandbox.routes.js';
 import { startPayment } from './sslcommerz.js';
 import { contactFields, demoPayment } from './payment-fields.js';
 import salaryRouter from '../service-people/salary.routes.js';
@@ -51,39 +52,16 @@ router.post('/checkout', requireAuth, validate(z.object({ body: asCart(checkout)
 });
 
 function redirect(res, payment) {
-  const page = payment?.status === 'paid' ? 'success' : payment?.status === 'cancelled' ? 'cancelled' : 'failed';
+  const page = payment?.status === 'paid' ? 'success' : payment?.status ?? 'failed';
   const url = new URL('/payment/' + page, env.CLIENT_URL);
   if (payment) url.searchParams.set('id', payment.id);
   res.redirect(303, url.toString());
 }
 
-// Callbacks come from the gateway without a user session. Only the validation
-// API can approve a payment, including when IPN arrives before the browser.
-const transactionId = z.string().regex(/^[a-f0-9]{30}$/);
-const success = z.object({ tran_id: transactionId, val_id: z.string().trim().min(1).max(50) });
-router.post(['/success', '/ipn'], async (req, res) => {
-  const ipn = req.path === '/ipn';
-  const parsed = success.safeParse(req.body);
-  try {
-    const payment = parsed.success && await acceptPayment(parsed.data.tran_id, parsed.data.val_id);
-    if (ipn) return res.sendStatus(payment ? 200 : 400);
-    redirect(res, payment);
-  } catch {
-    // Leave the attempt pending so a later notification can verify it.
-    console.error('Payment verification could not be completed.');
-    if (ipn) return res.sendStatus(503);
-    redirect(res);
-  }
-});
-
-router.post(['/fail', '/cancel'], async (req, res) => {
-  const id = transactionId.safeParse(req.body?.tran_id);
-  const status = req.path === '/cancel' ? 'cancelled' : 'failed';
-  redirect(res, id.success && await closeAttempt(id.data, status));
-});
-
+router.use(sandboxRoutes({ lookup: findOrderAttempt, finish: finishOrderAttempt, redirect }));
 
 const historyFields = `t.id, t.order_id, t.product_name, t.business_name, t.business_id, t.created_at,
+                       CASE WHEN t.status IN ('paid','simulated') THEN t.updated_at END AS paid_at,
                        t.subtotal, t.service_charge, t.delivery_fee, t.total, t.currency,
                        t.method, t.demo_channel, t.status, o.fulfillment, o.status AS order_status`;
 const lineItems = `(SELECT json_agg(json_build_object(
@@ -122,8 +100,8 @@ router.get('/business', requireAuth, validate(businessQuery), async (req, res) =
 
 const paymentId = z.object({ params: z.object({ id: z.guid() }) });
 router.patch('/:id/delivered', requireAuth, validate(paymentId), async (req, res) => {
-  await completeOrder(req.user.sub, req.params.id);
-  res.json({ status: 'delivered' });
+  const paidAt = await completeOrder(req.user.sub, req.params.id);
+  res.json({ status: 'delivered', paid_at: paidAt });
 });
 
 router.get('/:id/invoice', requireAuth, validate(paymentId), async (req, res) => {

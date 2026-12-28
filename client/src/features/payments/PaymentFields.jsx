@@ -1,3 +1,30 @@
+export function PaymentMethods({
+  cashLabel, cashDescription, onlineMode, onlineUnavailable, online, setOnline, disabled,
+}) {
+  const local = onlineMode === 'demo';
+  return <fieldset className="payment-methods" disabled={disabled}>
+    <legend>Payment method</legend>
+    <label>
+      <input type="radio" name="payment" checked={!online} onChange={() => setOnline(false)} />
+      <span><strong>{cashLabel}</strong><small>{cashDescription}</small></span>
+    </label>
+    <label>
+      <input type="radio" name="payment" checked={online} disabled={!onlineMode || !!onlineUnavailable}
+        onChange={() => setOnline(true)} />
+      <span><strong>{local ? 'Local demo' : 'SSLCommerz · Sandbox'}</strong>
+        <small>{onlineUnavailable || (local
+          ? 'Try a payment on this device.' : 'Test only. No money moves.')}</small>
+      </span>
+    </label>
+  </fieldset>;
+}
+
+export function SandboxNotice({ testbox, children }) {
+  return <small className="payment-hint">
+    {children}{!testbox && ' Use test details only.'}
+  </small>;
+}
+
 export function ContactFields({ phone }) {
   return <div className="delivery-fields">
     <label>Phone number

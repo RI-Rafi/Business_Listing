@@ -2,12 +2,20 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, optionalAuth } from '../../middleware/auth.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
-import { changeDuty, employeeRecords, myHistory, publicExperience, setVisibility } from './work-history.js';
+import { rateService, receivedServices } from './service-ratings.js';
+import { changeDuty, employeeRecords, myHistory, publicExperience, setFormerVisibility, setVisibility } from './work-history.js';
 import { getServicePeople, configureServicePeople, assignServicePerson, acceptServicePerson, acceptServiceBooking, bookServicePerson, updateServicePersonStatus, listMyServicePeople, removeServicePerson, getServicePersonStatistics, updateServicePersonWage } from './service-people.controller.js';
 
 const router = Router();
 const person = z.object({ id: z.guid() });
+router.get('/service-people/received', requireAuth, receivedServices);
+router.post('/service-people/sessions/:id/rating', requireAuth, validate(z.object({
+  params: person, body: z.object({ rating: z.number().int().min(1).max(5) }),
+})), rateService);
 router.get('/service-people/history', requireAuth, myHistory);
+router.patch('/service-people/history/:businessId/visibility', requireAuth, validate(z.object({
+  params: z.object({ businessId: z.guid() }), body: z.object({ visible: z.boolean() }),
+})), setFormerVisibility);
 router.get('/service-people/:id/experience', validate(z.object({ params: person })), publicExperience);
 router.patch('/service-people/:id/visibility', requireAuth, validate(z.object({
   params: person, body: z.object({ visible: z.boolean() }),

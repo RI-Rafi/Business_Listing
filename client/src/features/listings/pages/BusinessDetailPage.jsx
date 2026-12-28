@@ -13,7 +13,7 @@ import {
 import MarketInventory from '../../individual-listings/components/MarketInventory.jsx';
 import { AddToCart } from '../../payments/Cart.jsx';
 import ServicePeople from '../../services/components/ServicePeople.jsx';
-import ProductPhotoGallery, { InspectItemButton, ItemThumbnail } from '../components/ProductPhotoGallery.jsx';
+import { InspectItemPhotos, ItemThumbnail, useItemInspection } from '../components/ProductPhotoGallery.jsx';
 import ItemHoverMenu from '../components/ItemHoverMenu.jsx';
 import ShopNotificationForm from '../../notifications/components/ShopNotificationForm.jsx';
 import ShareBusinessButton from '../components/ShareBusinessButton.jsx';
@@ -48,7 +48,7 @@ function VirtualShop({ businessId, user }) {
   const [notice, setNotice] = useState('');
   const isOwner = Boolean(user && user.id === business?.owner_id);
   const [recommended, setRecommended] = useState(() => loadRecommendedIds().has(businessId));
-  const [selectedProductId, setSelectedProductId] = useState(null);
+  const inspection = useItemInspection(businessId);
   const [requestQuantities, setRequestQuantities] = useState({});
   const [requestError, setRequestError] = useState('');
   const [remindOpen, setRemindOpen] = useState(false);
@@ -116,13 +116,6 @@ function VirtualShop({ businessId, user }) {
       localStorage.setItem(RECOMMENDED_STORAGE_KEY, JSON.stringify([...next]));
     } catch {
       // Ignore storage quota issues.
-    }
-  }
-
-  function inspectProduct(product) {
-    setSelectedProductId((current) => (current === product.id ? null : product.id));
-    if (business) {
-      trackShopInteraction(business.id, 'product_inspect', { productId: product.id });
     }
   }
 
@@ -256,6 +249,7 @@ function VirtualShop({ businessId, user }) {
       )}
       {supportsIndividualItems ? (
         <MarketInventory
+          inspection={inspection}
           businessId={business.id}
           businessName={business.name}
           ownerId={business.owner_id}
@@ -264,42 +258,35 @@ function VirtualShop({ businessId, user }) {
         />
       ) : (
         <>
-          <ListedCategories key={business.id} business={business} items={listed} onShared={setNotice} hash={location.hash} />
+          <ListedCategories inspection={inspection} key={business.id} business={business} items={listed} onShared={setNotice} hash={location.hash} />
           {(!listed.length || inventory.length > 0) && <h2>Listings</h2>}
           {requestError && <p className="form-error" role="alert">{requestError}</p>}
           {products.length === 0 && <p>No listings yet.</p>}
           <div className="directory-grid">
-            {inventory.map((p) => {
-              const isSelected = selectedProductId === p.id;
-              return (
-                <article
-                  className={`directory-card product-interactive-card${isSelected ? ' is-selected' : ''}`}
-                  key={p.id}
-                >
-                  <ItemThumbnail businessId={business.id} product={p} />
-                  <h3>{p.name}</h3>
-                  <ItemHoverMenu
-                    businessId={business.id}
-                    businessName={business.name}
-                    ownerId={business.owner_id}
-                    ownerName={business.owner_name}
-                    product={p}
-                    onShared={(msg) => setNotice(msg)}
-                  />
-                  <p>{p.description}</p>
-                  <p><strong>৳{Number(p.price)}</strong> · Stock: {p.stock_quantity}</p>
-                  <InspectItemButton expanded={isSelected} onClick={() => inspectProduct(p)} />
-                  {isSelected && <ProductPhotoGallery businessId={business.id} product={p} enableMagnifier />}
-                  {!isOwner && business.status !== 'pending' && (
-                    <div className="product-request-controls">
-                      <label>Quantity<input type="number" min="1" step="1" value={requestQuantities[p.id] || 1} onChange={(event) => setRequestQuantities((current) => ({ ...current, [p.id]: event.target.value }))} /></label>
-                      <button type="button" className="button button-small" onClick={() => requestProduct(p)}>Request item</button>
-                      <AddToCart product={p} quantity={requestQuantities[p.id]} businessId={business.id} businessName={business.name} />
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+            {inventory.map((p) => (
+              <article className="directory-card product-interactive-card" key={p.id} id={`item-${p.id}`}>
+                <ItemThumbnail businessId={business.id} product={p} />
+                <h3>{p.name}</h3>
+                <ItemHoverMenu
+                  businessId={business.id}
+                  businessName={business.name}
+                  ownerId={business.owner_id}
+                  ownerName={business.owner_name}
+                  product={p}
+                  onShared={(msg) => setNotice(msg)}
+                />
+                <p>{p.description}</p>
+                <p><strong>৳{Number(p.price)}</strong> · Stock: {p.stock_quantity}</p>
+                <InspectItemPhotos inspection={inspection} businessId={business.id} product={p} />
+                {!isOwner && business.status !== 'pending' && (
+                  <div className="product-request-controls">
+                    <label>Quantity<input type="number" min="1" step="1" value={requestQuantities[p.id] || 1} onChange={(event) => setRequestQuantities((current) => ({ ...current, [p.id]: event.target.value }))} /></label>
+                    <button type="button" className="button button-small" onClick={() => requestProduct(p)}>Request item</button>
+                    <AddToCart product={p} quantity={requestQuantities[p.id]} businessId={business.id} businessName={business.name} />
+                  </div>
+                )}
+              </article>
+            ))}
           </div>
         </>
       )}

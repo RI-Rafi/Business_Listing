@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { query } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { requireAuth } from '../../middleware/auth.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
 import { contactFields, demoPayment } from '../payments/payment-fields.js';
-import { startSalaryPayment } from '../payments/sslcommerz.js';
-import { createSalaryDemo, createSalaryPayment, finishSandbox, paymentHistory } from './salary.js';
+import { sandboxRoutes } from '../payments/sandbox.routes.js';
+import { startSalaryPayment, usesTestbox } from '../payments/sslcommerz.js';
+import { setTestBalance, createSalaryPayment, findSalaryAttempt, finishSandbox, paymentHistory, quoteSalary } from './salary.js';
 
 const router = Router();
 router.get('/mine', requireAuth, async (req, res) => {
@@ -16,70 +16,55 @@ router.get('/mine', requireAuth, async (req, res) => {
 
 const target = z.object({
   businessId: z.guid(), workerId: z.guid(),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  month: z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/),
 });
 const salary = target.extend({
+  testId: z.guid().optional(), through: z.iso.datetime().optional(),
   expectedAmount: z.int().positive(), expectedEarned: z.int().positive(),
 });
+const hosted = { method: z.literal('sslcommerz'), billing: z.object(contactFields).optional() };
+const hasBilling = input => input.method !== 'sslcommerz' || usesTestbox() || input.billing;
 const checkout = z.discriminatedUnion('method', [
   salary.extend({ method: z.literal('cash'), confirmed: z.literal(true) }),
   salary.extend({ method: z.literal('demo'), demo: demoPayment }),
-  salary.extend({ method: z.literal('sslcommerz'), billing: z.object(contactFields) }),
-]);
+  salary.extend(hosted),
+]).refine(hasBilling);
 
-const example = target.extend({
-  amount: z.int().positive().max(50_000_000), // poisha
-  demo: demoPayment.extend({ channel: demoPayment.shape.channel.or(z.literal('Cash salary')) }),
+const testBalance = target.extend({ amount: z.int().positive().max(50_000_000).nullable() }); // poisha
+router.put('/test-balance', requireAuth, validate(z.object({ body: testBalance })), async (req, res) => {
+  await setTestBalance(req.user.sub, req.validated.body);
+  res.sendStatus(204);
 });
-router.post('/demo', requireAuth, validate(z.object({ body: example })), async (req, res) => {
-  const { id, status } = await createSalaryDemo(req.user.sub, req.validated.body);
-  res.status(201).json({ id, status });
+
+router.post('/quote', requireAuth, validate(z.object({ body: target })), async (req, res) => {
+  const quote = await quoteSalary(req.user.sub, req.validated.body);
+  res.set('Cache-Control', 'private, no-store').json(quote);
 });
 
 router.post('/', requireAuth, validate(z.object({ body: checkout })), async (req, res) => {
   const input = req.validated.body;
   const { payment, shop } = await createSalaryPayment(req.user.sub, input);
   const { id, status } = payment;
-  if (payment.method !== 'sslcommerz') return res.status(201).json({ id, status });
+  if (!payment.gateway_tran_id) return res.status(201).json({ id, status });
   try {
     const gatewayUrl = await startSalaryPayment(payment, shop, input.billing);
     res.status(201).json({ id, gatewayUrl });
   } catch {
-    await finishSandbox(payment.gateway_tran_id, 'failed');
+    await finishSandbox(payment, { status: 'failed' });
     res.status(502).json({ message: 'Could not open SSLCommerz. Please try again.' });
   }
 });
 
-// The owner may have closed the gateway tab before the redirect.
-router.post('/:id/cancel', requireAuth, validate(z.object({ params: z.object({ id: z.guid() }) })), async (req, res) => {
-  const result = await query(
-    `UPDATE salary_payments p SET status='cancelled', updated_at=statement_timestamp()
-     FROM businesses b WHERE p.id=$1 AND b.id=p.business_id AND b.owner_id=$2
-       AND p.status='pending' AND p.method='sslcommerz'`, [req.params.id, req.user.sub],
-  );
-  if (!result.rowCount) return res.status(409).json({ message: 'No pending payment. Refresh employee records.' });
-  res.json({ status: 'cancelled' });
-});
-
-router.post(['/success', '/ipn', '/fail', '/cancel'], async (req, res) => {
-  const ipn = req.path === '/ipn';
-  const status = req.path === '/fail' ? 'failed' : req.path === '/cancel' ? 'cancelled' : 'simulated';
-  const tran = z.string().regex(/^[a-f0-9]{30}$/).safeParse(req.body?.tran_id);
-  const val = z.string().trim().min(1).max(50).safeParse(req.body?.val_id);
-  let payment;
-  try {
-    if (tran.success) payment = await finishSandbox(tran.data, status, status === 'simulated' ? val.data : undefined);
-  } catch {
-    if (ipn) return res.sendStatus(503);
-  }
-  if (ipn) return res.sendStatus(payment?.status === 'simulated' && payment.gateway_val_id === val.data ? 200 : 400);
+function redirect(res, payment) {
   const url = new URL('/listings', env.CLIENT_URL);
   if (payment) {
     url.pathname = '/businesses/' + payment.business_id + '/employees';
-    url.search = new URLSearchParams({ person: payment.worker_id, month: payment.work_month });
+    url.search = new URLSearchParams({ person: payment.worker_id, month: payment.work_month, paymentId: payment.id });
     url.hash = 'salary';
   }
   res.redirect(303, url.toString());
-});
+}
+
+router.use(sandboxRoutes({ lookup: findSalaryAttempt, finish: finishSandbox, redirect }));
 
 export default router;

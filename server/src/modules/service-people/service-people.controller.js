@@ -3,7 +3,7 @@ import { registerNotificationResponseHandler, withNotificationTransaction } from
 import { logUserActivitySafe, recordUserActivity } from '../analytics/history.service.js';
 import { expirePendingBookings } from './booking-expiry.js';
 import { finishExpired } from './work-history.js';
-import { workReport } from './work-report.js';
+import { workReport, workThrough } from './work-report.js';
 
 function validWage(value) {
   return /^(0|[1-9]\d{0,9})(\.\d{1,2})?$/.test(String(value));
@@ -57,7 +57,16 @@ export async function getServicePeople(req, res, next) {
               CASE WHEN sp.user_id=$2::uuid THEN sp.duty_kind END AS duty_kind,
               CASE WHEN sp.user_id=$2::uuid THEN sp.duty_started_at END AS duty_started_at,
               CASE WHEN b.owner_id=$2::uuid THEN sp.hourly_wage ELSE NULL END AS hourly_wage,
-              u.full_name AS name, (sp.user_id=$2::uuid) AS is_self,
+              u.full_name AS name, u.id AS user_id, (sp.user_id=$2::uuid) AS is_self,
+              (SELECT json_build_object('average', ROUND(AVG(rating),1), 'count', COUNT(*))
+                 FROM service_person_work_sessions
+                WHERE business_id=b.id AND service_person_user_id=sp.user_id AND rating IS NOT NULL) AS ratings,
+              (SELECT json_build_object('id',id,'ended_at',ended_at,'service_name',service_name)
+                 FROM service_person_work_sessions
+                WHERE customer_user_id=$2 AND service_person_user_id=sp.user_id AND business_id=b.id
+                  AND work_type='service' AND rating IS NULL AND ended_at<=statement_timestamp()
+                  AND service_person_user_id<>$2
+                ORDER BY ended_at DESC,id LIMIT 1) AS unrated,
               (sp.status='booked' AND sp.customer_id=$2::uuid) AS booked_by_me,
               CASE WHEN b.owner_id=$2::uuid THEN u.email ELSE NULL END AS email
        FROM businesses b LEFT JOIN business_service_people sp ON b.id=sp.business_id
@@ -164,18 +173,23 @@ export async function removeServicePerson(req, res, next) {
 export async function getServicePersonStatistics(req, res, next) {
   try {
     if (!await isOwner(req.params.businessId, req.user.sub)) return res.status(404).json({ message: 'Business not found.' });
-    const assignment = await query('SELECT user_id,hourly_wage FROM business_service_people WHERE id=$1 AND business_id=$2', [req.params.id, req.params.businessId]);
-    if (!assignment.rowCount) return res.status(404).json({ message: 'Service person not found.' });
-    await finishExpired('id', req.params.id);
-    const { rows } = await query(`SELECT *, statement_timestamp() AS as_of FROM service_person_work_sessions
-      WHERE business_id=$1 AND service_person_user_id=$2 ORDER BY started_at DESC`,
-      [req.params.businessId, assignment.rows[0].user_id]);
-    const month = workReport(rows, rows[0]?.as_of || new Date(), true).months[0];
+    await finishExpired('business_id', req.params.businessId);
+    const { rows: [person] } = await query(
+      `SELECT statement_timestamp() AS as_of, sp.hourly_wage, sp.status, sp.status_until,
+              sp.service_started_at, sp.duty_kind, sp.duty_started_at,
+              (SELECT json_agg(w ORDER BY w.started_at DESC) FROM service_person_work_sessions w
+                WHERE w.business_id=sp.business_id AND w.service_person_user_id=sp.user_id) AS sessions
+         FROM business_service_people sp WHERE sp.id=$1 AND sp.business_id=$2`,
+      [req.params.id, req.params.businessId],
+    );
+    if (!person) return res.status(404).json({ message: 'Service person not found.' });
+    const work = workThrough(person.sessions ?? [], person, person.as_of);
+    const month = workReport(work, person.as_of, true).months[0];
     const data = month.days.flatMap(day => day.entries.map(entry => ({
       customer_name: entry.customer || entry.kind, started_at: entry.start, ended_at: entry.end,
       worked_minutes: entry.seconds / 60, wage: (entry.rate * entry.seconds / 3600).toFixed(2),
     })));
-    res.json({ data, totalMinutes: month.seconds / 60, hourlyWage: Number(assignment.rows[0].hourly_wage), monthlyWage: month.pay / 100 });
+    res.json({ data, totalMinutes: month.seconds / 60, hourlyWage: Number(person.hourly_wage), monthlyWage: month.pay / 100 });
   } catch (error) { next(error); }
 }
 

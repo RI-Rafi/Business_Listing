@@ -293,6 +293,7 @@ export default function ListingsPage({ directory = false, user }) {
       {!directory && (
         <div className="owner-tabs">
           <button type="button" className="category-tab" aria-pressed={activeTab === 'listings'} onClick={() => setActiveTab('listings')}>Profile</button>
+          <Link className="category-tab" to={`/people/${user.id}`}>Public profile</Link>
           <Link className="category-tab" to="/payments">Order history</Link>
           <Link className="category-tab" to="/services/history">Service history</Link>
           <Link className="category-tab" to="/services/salary-history">Salary history</Link>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { API_URL, apiRequest } from '../../../api/http.js';
+import { trackShopInteraction } from '../../../api/analytics.js';
 import SavedProductPhotos from './SavedProductPhotos.jsx';
 import './product-photos.css';
 
@@ -34,21 +35,25 @@ export function ItemThumbnail({ businessId, product }) {
   return <img className="item-thumbnail" src={url} alt={product.name} loading="lazy" />;
 }
 
-export function InspectItemButton({ expanded, onClick }) {
-  return (
-    <button type="button" className="category-tab inspect-item-toggle" aria-expanded={expanded} onClick={onClick}>
-      Inspect item
-    </button>
-  );
+export function useItemInspection(businessId, source = 'shop_detail') {
+  const [selected, setSelected] = useState(null);
+  function toggle(productId) {
+    if (selected !== productId && source) {
+      trackShopInteraction(businessId, 'product_inspect', { productId }, source);
+    }
+    setSelected(selected === productId ? null : productId);
+  }
+  return { selected, toggle };
 }
 
-export function InspectItemPhotos({ businessId, product }) {
-  const [open, setOpen] = useState(false);
+export function InspectItemPhotos({ businessId, product, inspection }) {
+  const open = inspection.selected === product.id;
   return (
-    <div>
-      <InspectItemButton expanded={open} onClick={() => setOpen(!open)} />
+    <>
+      <button type="button" className="category-tab inspect-item-toggle" aria-expanded={open}
+        onClick={() => inspection.toggle(product.id)}>Inspect item</button>
       {open && <ProductPhotoGallery businessId={businessId} product={product} enableMagnifier />}
-    </div>
+    </>
   );
 }
 

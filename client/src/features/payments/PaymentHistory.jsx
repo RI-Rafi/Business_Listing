@@ -2,17 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../api/http.js';
 import PaymentSummary, { methodLabel, money, orderLabel, PaymentStatus } from './PaymentSummary.jsx';
+import PaymentTime from './PaymentTime.jsx';
 
 function AdminTable({ rows }) {
   return <div className="payment-table" tabIndex={0} role="region" aria-label="Transactions">
     <table>
       <thead><tr>
-        <th>Date</th><th>Item & shop</th><th>Customer</th><th>Method</th>
+        <th>Date and time</th><th>Item & shop</th><th>Customer</th><th>Method</th>
         <th>Status</th><th>Total</th><th>Reference</th>
       </tr></thead>
       <tbody>{rows.map(row => (
         <tr key={row.id}>
-          <td>{new Date(row.created_at).toLocaleDateString('en-GB')}</td>
+          <td>
+            <PaymentTime at={row.created_at} label="Ordered" />
+            {row.paid_at && <small><PaymentTime at={row.paid_at} test={row.method !== 'cod'} /></small>}
+          </td>
           <td><strong>{row.product_name}</strong><small>{row.business_name}</small></td>
           <td>{row.customer_name}</td><td>{methodLabel(row)}</td>
           <td><PaymentStatus payment={row} /><small>{orderLabel(row)}</small></td>
@@ -35,8 +39,8 @@ function OrderCard({ row, business, onComplete }) {
     if (!window.confirm(`Mark this order as ${pickup ? 'picked up' : 'delivered'}?${confirmCash}`)) return;
     setBusy(true);
     try {
-      await apiRequest(`/payments/${row.id}/delivered`, { method: 'PATCH' });
-      onComplete({ ...row, order_status: 'delivered', status: cash ? 'paid' : row.status });
+      const result = await apiRequest(`/payments/${row.id}/delivered`, { method: 'PATCH' });
+      onComplete({ ...row, order_status: 'delivered', status: cash ? 'paid' : row.status, paid_at: result.paid_at });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -47,13 +51,16 @@ function OrderCard({ row, business, onComplete }) {
     <div className="payment-actions">
       <div>
         <h2>{row.business_name}</h2>
-        <small>{new Date(row.created_at).toLocaleString('en-GB')} · Order #{row.order_id.slice(0, 8)}</small>
+        <small>Order #{row.order_id.slice(0, 8).toUpperCase()} · <PaymentTime at={row.created_at} label="Ordered" /></small>
       </div>
       <div className="order-badges"><strong>{orderLabel(row)}</strong><PaymentStatus payment={row} /></div>
     </div>
     <p>{row.items.map(item => `${item.quantity} × ${item.product_name}`).join(' · ')}</p>
     <div className="payment-actions">
-      <span>{pickup ? 'Pickup' : 'Delivery'} · {methodLabel(row)}</span>
+      <div>
+        {!cash && (pickup ? 'Pickup · ' : 'Delivery · ')}{methodLabel(row)}
+        {row.paid_at && <small><PaymentTime at={row.paid_at} test={!cash} /></small>}
+      </div>
       <strong>{money(row.total)}</strong>
     </div>
     {business && <details>
@@ -67,7 +74,9 @@ function OrderCard({ row, business, onComplete }) {
         {pickup ? 'Mark picked up' : 'Mark delivered'}{cash && ' & cash received'}
       </button>}
     {!business && <div className="order-links">
-      <Link className="button button-small" to={`/payments/${row.id}/invoice`}>View invoice</Link>
+      <Link className="button button-small" to={`/payments/${row.id}/invoice`}>
+        {row.method === 'sslcommerz' && row.status === 'pending' ? 'Check payment' : 'View invoice'}
+      </Link>
       <Link className="text-link" to={`/businesses/${row.business_id}`}>View shop</Link>
     </div>}
   </article>;

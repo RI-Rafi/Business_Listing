@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../../api/http.js';
-import { timeLabel } from './WorkMonths.jsx';
+import { timeLabel } from '../workTime.js';
+import '../work.css';
 
 export default function WorkControls({ person, clock, reload }) {
   const [minutes, setMinutes] = useState(person.service_duration_minutes || 20);

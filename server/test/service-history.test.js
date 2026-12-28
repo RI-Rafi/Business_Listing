@@ -4,7 +4,30 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import jwt from 'jsonwebtoken';
-import { workReport } from '../src/modules/service-people/work-report.js';
+import { workReport, workThrough } from '../src/modules/service-people/work-report.js';
+
+test('a running shift earns only its portion of each Dhaka month and keeps the reviewed amount after clock-out', () => {
+  const through = new Date('2026-12-01T18:30:00Z');
+  const assignment = { duty_kind:'store', duty_started_at:'2026-11-30T17:30:00Z', hourly_wage:'120.00' };
+  const closed = {
+    started_at:assignment.duty_started_at, ended_at:'2026-12-01T19:00:00Z',
+    worked_seconds:91800, hourly_wage:'120.00', work_type:'store',
+  };
+  const totals = rows => workReport(rows, through, true).months.map(m => [m.key, m.seconds, m.pay]);
+  const expected = [['2026-12',88200,294000], ['2026-11',1800,6000]];
+  assert.deepEqual(totals(workThrough([], assignment, through)), expected);
+  assert.deepEqual(totals(workThrough([closed], null, through)), expected);
+  assert.deepEqual(totals(workThrough([], assignment, new Date('2026-11-30T17:00:00Z')))[0].slice(1), [0,0]);
+});
+
+test('service pay stops at the deadline and a paused sales shift resumes without double counting', () => {
+  const person = { status:'busy', service_started_at:'2026-12-03T10:00:00Z',
+    status_until:'2026-12-03T10:15:00Z', hourly_wage:120 };
+  const pay = (through, duty_kind) => workReport(workThrough([], { ...person, duty_kind }, through), through, true).months[0].pay;
+  assert.equal(pay('2026-12-03T10:05:00Z', 'selling'), 1000);
+  assert.equal(pay('2026-12-03T10:30:00Z'), 3000);
+  assert.equal(pay('2026-12-03T10:30:00Z', 'selling'), 6000);
+});
 
 test('Dhaka month boundary, historical rates, daily rounding and privacy', () => {
   const start = '2026-11-30T17:30:00Z';
@@ -73,6 +96,16 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   await db.query(salaries.replace('BEGIN;', '').replace('COMMIT;', '').replace('CREATE TABLE', 'CREATE TEMP TABLE'));
   const demos = await readFile(new URL('../../database/migrations/022_salary_demos.sql', import.meta.url), 'utf8');
   await db.query(demos.replace('BEGIN;', '').replace('COMMIT;', '').replace('CREATE TABLE', 'CREATE TEMP TABLE'));
+  const sandbox = await readFile(new URL('../../database/migrations/023_salary_sandbox.sql', import.meta.url), 'utf8');
+  await db.query(sandbox.replace('BEGIN;', '').replace('COMMIT;', ''));
+  const balances = await readFile(new URL('../../database/migrations/024_salary_test_balances.sql', import.meta.url), 'utf8');
+  await db.query(balances.replace('CREATE TABLE', 'CREATE TEMP TABLE'));
+  const ratings = await readFile(new URL('../../database/migrations/025_service_ratings.sql', import.meta.url), 'utf8');
+  await db.query(ratings.replace('BEGIN;', '').replace('COMMIT;', ''));
+  const shares = await readFile(new URL('../../database/migrations/026_public_work_history.sql', import.meta.url), 'utf8');
+  await db.query(shares.replace('BEGIN;', '').replace('COMMIT;', '')
+    .replace('CREATE TABLE', 'CREATE TEMP TABLE').replace('CREATE OR REPLACE VIEW', 'CREATE TEMP VIEW')
+    .replaceAll('clear_former_history_share()', 'pg_temp.clear_former_history_share()'));
   t.mock.method(pool, 'query', (sql, args) => db.query(sql, args));
   const tx = { BEGIN: 'SAVEPOINT action', COMMIT: 'RELEASE SAVEPOINT action', ROLLBACK: 'ROLLBACK TO SAVEPOINT action' };
   t.mock.method(pool, 'connect', async () => ({
@@ -96,7 +129,7 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
       method, headers: { 'Content-Type': 'application/json', ...(user && { Authorization: 'Bearer ' + jwt.sign({sub:user}, process.env.JWT_SECRET) }) },
       body: JSON.stringify(body),
     });
-    const result = await response.json();
+    const result = response.status === 204 ? null : await response.json();
     assert.equal(response.status, expected, path + ' ' + JSON.stringify(result));
     return result;
   }
@@ -147,8 +180,13 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   const running = (await db.query('SELECT * FROM business_service_people WHERE id=$1',[id])).rows[0];
   assert.equal(running.duty_started_at,null);
   assert.equal(running.duty_kind,'selling');
+  const received = '/service-people/received';
+  assert.deepEqual((await api(customer,received)).data, []);
   await duty(null,409);
   await db.query("UPDATE business_service_people SET service_started_at=statement_timestamp()-interval '7 minutes', status_until=statement_timestamp()-interval '2 minutes' WHERE id=$1",[id]);
+  const services = (await api(customer, received)).data;
+  assert.equal(services.length, 1);
+  assert.equal(services[0].rating, null);
   const result = await api(owner,employees);
   const employee = result.data[0];
   assert.equal(employee.email,'staff@example.com');
@@ -163,6 +201,62 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   assert.equal(job.customer_name,'Buyer');
   assert.equal(job.service_name,'Stylist');
   assert.ok(job.booking_accepted_at);
+  await t.test('only the original customer can rate a completed service, once', async () => {
+    const rate = (who, rating, status, session=job.id) =>
+      api(who, '/service-people/sessions/'+session+'/rating', 'POST', { rating }, status);
+    assert.deepEqual((await api(worker,received)).data, []);
+    assert.equal(services[0].id,job.id);
+    assert.equal((await api(customer,staff)).data[0].unrated.id,job.id);
+    assert.equal((await api(null,staff)).data[0].unrated,null);
+    await rate(null,4,401);
+    await rate(worker,5,409);
+    await rate(owner,1,409);
+    await rate(customer,5,409,completed.rows.find(r=>r.work_type==='store').id);
+    for (const bad of [0, 6, 3.5, '5']) await rate(customer,bad,400);
+    assert.equal((await rate(customer,4)).rating,4);
+    await rate(customer,1,409);
+    assert.equal((await api(customer,received)).data[0].rating,4);
+    assert.equal((await api(customer,staff)).data[0].unrated,null);
+    assert.deepEqual((await api(null,staff)).data[0].ratings,{count:1,average:4});
+    await api(null,me+'/experience','GET',undefined,404);
+  });
+  await t.test('member search excludes disabled accounts and returns no contact details or private work', async () => {
+    const search = (term, user=owner, status=200) => api(user,'/users/search','POST',{term},status);
+    await search('staff',null,401);
+    await search('  ',owner,400);
+    await db.query("INSERT INTO users(full_name,email,password_hash,is_active) VALUES ('Staff Two','hidden@example.com','x',false)");
+    for (const term of ['TaF','STAFF@example.com',worker.toUpperCase()]) {
+      assert.deepEqual((await search(term)).data,[{id:worker,name:'Staff',ratings:{count:1,average:4}}]);
+    }
+    assert.deepEqual((await search('@example.com')).data,[]);
+    assert.deepEqual((await search('%%')).data,[]);
+    assert.equal((await search('buyer', worker)).data[0].id,customer);
+    assert.deepEqual(await api(null,'/users/'+worker), {
+      id:worker, name:'Staff', ratings:{count:1,average:4,stars:[0,1,0,0,0]}, experience:[],
+    });
+  });
+  await t.test('manual completion is rateable and a private second business affects only the overall score', async () => {
+    await db.query('SAVEPOINT second_rating');
+    try {
+      const seat = '/service-people/' + other.id;
+      await api(owner,seat+'/book','POST');
+      await api(worker,seat+'/booking/accept','POST');
+      await api(worker,seat+'/status','PATCH',{status:'present',minutes:10});
+      assert.deepEqual((await api(owner,received)).data,[]);
+      await api(worker,seat+'/status','PATCH',{status:'available'});
+      const [service] = (await api(owner,received)).data;
+      assert.equal(service.business,'Books');
+      assert.equal(service.rating,null);
+      await api(owner,'/service-people/sessions/'+service.id+'/rating','POST',{rating:5});
+      const profile = await api(null,'/users/'+worker);
+      assert.deepEqual(profile.ratings,{count:2,average:4.5,stars:[1,1,0,0,0]});
+      assert.deepEqual(profile.experience,[]);
+      assert.deepEqual((await api(null,staff)).data[0].ratings,{count:1,average:4});
+      assert.deepEqual((await api(null,'/businesses/'+second+'/service-people')).data[0].ratings,{count:1,average:5});
+    } finally {
+      await db.query('ROLLBACK TO SAVEPOINT second_rating');
+    }
+  });
   const before = (await api(owner, employees)).data[0].months[0].pay;
   await api(owner,staff+'/'+id+'/wage','PATCH',{hourlyWage:240});
   const after = (await api(owner,employees)).data[0];
@@ -175,9 +269,57 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   assert.equal(mine.data.find(r=>r.id===id).jobs,1);
   await api(worker,me+'/visibility','PATCH',{visible:true});
   const experience = await api(null,me+'/experience');
+  assert.deepEqual(experience.ratings,{count:1,average:4});
+  assert.deepEqual(mine.data.find(r=>r.id===id).ratings,experience.ratings);
+  assert.deepEqual((await api(null,'/users/'+worker)).experience,[{id,business:'Salon',role:'Stylist'}]);
   assert.equal(experience.jobs.length,1);
   assert.equal(experience.seconds,after.seconds);
   assert.doesNotMatch(JSON.stringify(experience), /"pay"|email|customer|hourly_wage|Buyer|started_at/);
+  await t.test('owners can pay during a shift, then pay only the time earned since that review', async () => {
+    await db.query('SAVEPOINT active_salary');
+    const route = '/payments/salary';
+    const monthly = async () => (await api(customer,'/businesses/'+second+'/employees')).data[0].months[0];
+    const target = { businessId:second, workerId:worker, month:(await monthly()).key };
+    const preview = () => api(customer,route+'/quote','POST',target);
+    const cash = (review,patch={},status=201) => api(customer,route,'POST',{
+      ...target, method:'cash', confirmed:true, through:review.through,
+      expectedEarned:review.earned, expectedAmount:review.due, ...patch,
+    },status);
+    await api(worker,route+'/quote','POST',target,404);
+    await api(owner,route+'/quote','POST',target,404);
+    await api(customer,route+'/quote','POST',target,409);
+    await db.query("UPDATE business_service_people SET hourly_wage=3600, duty_kind='selling' WHERE id=$1",[other.id]);
+    await db.query("UPDATE business_service_people SET duty_started_at=statement_timestamp()-interval '2 minutes' WHERE id=$1",[other.id]);
+    const first = await preview();
+    assert.ok(first.seconds > 0);
+    assert.equal(first.earned,first.seconds*100);
+    assert.equal(first.due,first.earned);
+    assert.equal(first.paid,0);
+    const active = await monthly();
+    assert.equal(active.salary.due,active.pay);
+    assert.equal(active.completedPay,0);
+    const stats = await api(customer,'/businesses/'+second+'/service-people/'+other.id+'/statistics');
+    assert.ok(stats.monthlyWage >= active.pay/100);
+    assert.equal(stats.monthlyWage,Math.round(stats.totalMinutes*60));
+    await cash(first,{ through:'2999-01-01T00:00:00.000Z' },400);
+    await cash(first,{ expectedAmount:first.earned+1 },409);
+    await cash(first);
+    await cash(first,{},409);
+    assert.equal((await db.query('SELECT duty_kind FROM business_service_people WHERE id=$1',[other.id])).rows[0].duty_kind,'selling');
+    await db.query('SELECT pg_sleep(1.1)');
+    const next = await preview();
+    assert.equal(next.paid, first.due);
+    assert.equal(next.due,(next.seconds-first.seconds)*100);
+    assert.ok(next.due > 0);
+    await db.query('UPDATE business_service_people SET duty_kind=NULL WHERE id=$1',[other.id]);
+    await cash(next);
+    const settled = await monthly();
+    assert.equal(settled.salary.paid,next.earned);
+    assert.equal(settled.salary.due,settled.pay-next.earned);
+    assert.equal(settled.payments.length,2);
+    assert.equal((await db.query("SELECT id FROM notifications WHERE user_id=$1 AND type='salary_payment'",[worker])).rowCount,2);
+    await db.query('ROLLBACK TO SAVEPOINT active_salary');
+  });
   await t.test('salary payments use completed work, stay private and verify the sandbox once', async () => {
     const month = '2025-09';
     const worked = () => db.query(
@@ -199,11 +341,14 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     await pay({ ...cash, confirmed: false }, 400);
     await pay({ ...cash, method: 'cod' }, 400);
     const demo = outcome => ({ ...salary, method: 'demo', demo: { channel: 'Nagad', outcome } });
-    const example = { businessId:shop, workerId:worker, month:'2025-08', amount:50025,
-      demo:{ channel:'bKash', outcome:'simulated' } };
-    const simulate = (patch = {}, status=201, user=owner) =>
-      api(user, url+'/demo', 'POST', { ...example, ...patch }, status);
-    await simulate({},403); // Sandbox credentials are configured.
+    const example = { businessId:shop, workerId:worker, month:'2025-08' };
+    const setBalance = (amount, status=204, user=owner, patch={}) =>
+      api(user, url+'/test-balance', 'PUT', { ...example, amount, ...patch }, status);
+    const review = (target=example, status=200) => api(owner, url+'/quote','POST',target,status);
+    const payTest = (quote, patch={}, status=201) => pay({
+      ...example, testId:quote.testId, expectedEarned:quote.earned, expectedAmount:quote.due,
+      through:quote.through, method:'cash', confirmed:true, ...patch,
+    },status);
     await pay(demo('simulated'), 409);
     const billing = { phone:'01700000000', address:'Road 10', city:'Dhaka', postcode:'1212' };
     const gateway = { ...salary, method: 'sslcommerz', billing };
@@ -215,6 +360,10 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
         init = Object.fromEntries(options.body);
         return Response.json({ status:'SUCCESS', GatewayPageURL:endpoint.origin + '/pay' });
       }
+      if (endpoint.pathname === '/validator/api/merchantTransIDvalidationAPI.php') {
+        assert.equal(endpoint.searchParams.get('tran_id'), init.tran_id);
+        return Response.json({ APIConnect:'DONE', element:[validation] });
+      }
       assert.equal(endpoint.pathname, '/validator/api/validationserverAPI.php');
       return Response.json(validation);
     });
@@ -223,28 +372,52 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     assert.equal(init.total_amount,'60.00');
     assert.equal(init.cus_email,'owner@example.com');
     assert.equal(init.success_url,'https://api.example.com/api/payments/salary/success');
-    await pay(cash,409);
-    await api(worker, url+'/'+first.id+'/cancel','POST',undefined,409);
-    await api(owner, url+'/'+first.id+'/cancel','POST');
+    // Abandoning a gateway never blocks checkout. Only the latest attempt can succeed.
+    assert.equal((await review(salary)).due,6000);
     await pay(gateway);
-    const callback = async (action, expected) => {
+    assert.equal((await record()).payments.find(p=>p.id === first.id).status,'cancelled');
+    const callback = async (action, expected, attempt) => {
       const response = await http('http://127.0.0.1:'+server.address().port+'/api'+url+'/'+action, {
         method:'POST', redirect:'manual', body:new URLSearchParams({tran_id:init.tran_id,val_id:'test-val'}),
       });
       assert.equal(response.status,expected);
-      if (expected === 303) assert.ok(response.headers.get('location').includes(employees+'?person='+worker+'&month='+month));
+      if (expected === 303) {
+        const location = new URL(response.headers.get('location'));
+        assert.equal(location.pathname, employees);
+        assert.equal(location.searchParams.get('person'), worker);
+        assert.equal(location.searchParams.get('month'), month);
+        assert.equal(location.searchParams.get('paymentId'), attempt.id);
+        assert.equal(location.hash, '#salary');
+      }
     };
+    for (const [action, status] of [['fail','FAILED'], ['cancel','CANCELLED']]) {
+      const attempt = await pay(gateway);
+      validation = { status, tran_id:init.tran_id };
+      await callback(action,303,attempt);
+      const monthRecord = await record();
+      assert.equal(monthRecord.payments.find(p=>p.id===attempt.id).status, status.toLowerCase());
+      assert.equal(monthRecord.salary.onlineDue,6000);
+      assert.equal(monthRecord.salary.due,6000);
+    }
+    const earnedAttempt = await pay(gateway);
     validation = { status:'VALID', amount:'59.00', currency:'BDT', val_id:'test-val', tran_id:init.tran_id };
     await callback('ipn',400);
     assert.equal((await record()).payments[0].status,'pending');
+    assert.equal((await record()).payments[0].paid_at,null);
     validation.amount = '60.00';
     await callback('ipn',200);
-    await callback('success',303);
-    await callback('cancel',303);
+    await callback('success',303,earnedAttempt);
+    await callback('cancel',303,earnedAttempt);
     assert.equal((await record()).salary.onlineDue,0);
     assert.equal((await record()).salary.due,6000);
     const notifications = async () => (await db.query("SELECT * FROM notifications WHERE type='salary_payment'")).rows;
     assert.deepEqual((await notifications()).map(n=>n.user_id),[worker]);
+    assert.equal((await notifications())[0].title,'Salary paid in sandbox');
+    assert.match((await notifications())[0].message,/No wages were transferred/);
+    const sandboxTime = (await record()).payments.find(p=>p.id===earnedAttempt.id).paid_at;
+    assert.ok(Date.parse(sandboxTime));
+    assert.equal((await notifications())[0].data.paidAt,sandboxTime);
+    assert.equal((await notifications())[0].data.testPayment,true);
     await pay(cash);
     await pay(cash,409);
     assert.equal((await record()).salary.due,0);
@@ -253,6 +426,8 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     const { env } = await import('../src/config/env.js');
     env.NODE_ENV = 'development';
     env.SSLCOMMERZ_STORE_ID = '';
+    env.SSLCOMMERZ_STORE_PASSWORD = '';
+    env.SSLCOMMERZ_USE_TESTBOX = 'false';
     salary.expectedEarned = 12000;
     await pay(demo('paid'),400);
     for (const outcome of ['failed','cancelled','simulated']) {
@@ -268,24 +443,48 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     const personal = (await history()).data.find(p => p.business_id === shop).months.find(m => m.key === month);
     assert.equal(personal.payments.length,4);
     assert.doesNotMatch(JSON.stringify(personal), /"earned"|"salary"|"rate"|"pay"|"failed"|"cancelled"/);
-    await simulate({},401,null);
-    await simulate({},404,worker);
-    await simulate({},404,customer);
-    await simulate({ workerId:customer },404);
-    for (const amount of [0, -1, 0.5, 50000001]) await simulate({ amount },400);
-    await simulate({ demo:{ channel:'Cash salary', outcome:'paid' } },400);
+    await setBalance(50025,401,null);
+    await setBalance(50025,404,worker);
+    await setBalance(50025,404,customer);
+    await setBalance(50025,404,owner,{ workerId:customer });
+    for (const amount of [0, -1, 0.5, 50000001]) await setBalance(amount,400);
     env.NODE_ENV = 'production';
-    await simulate({},403);
+    await setBalance(50025,403);
     env.NODE_ENV = 'development';
     const actualCount = async () => (await db.query('SELECT id FROM salary_payments')).rowCount;
     const beforeDemo = await actualCount();
-    await simulate({ demo:{ channel:'Visa', outcome:'failed' } });
-    await simulate({ demo:{ channel:'Visa', outcome:'cancelled' } });
-    const custom = await simulate();
+    const testMonth = async () => (await api(owner, employees)).data[0].months.find(m=>m.key===example.month);
+    const lastInit = init;
+    await setBalance(50025);
+    const draft = await review();
+    assert.equal(draft.employee,'Staff');
+    assert.equal(draft.business,'Salon');
+    assert.equal(draft.due,50025);
+    assert.equal((await testMonth()).salary.test.paid,false);
+    assert.equal((await testMonth()).payments.length,0);
+    assert.equal((await notifications()).length,4);
+    assert.equal(init,lastInit);
+    assert.doesNotMatch(JSON.stringify(await history()),/testId|50025/);
+    await setBalance(50025);
+    await payTest(draft,{},409);
+    const fresh = await review();
+    await payTest(fresh,{testId:undefined},409);
+    await payTest(fresh,{expectedAmount:1},409);
+    await payTest(fresh,{confirmed:false},400);
+    for (const outcome of ['failed','cancelled']) {
+      await payTest(fresh,{method:'demo',demo:{channel:'Visa',outcome}});
+      assert.equal((await testMonth()).salary.test.paid,false);
+    }
+    const custom = await payTest(fresh,{method:'demo',demo:{channel:'bKash',outcome:'simulated'}});
     assert.equal(custom.status,'simulated');
-    await simulate({ demo:{ channel:'Cash salary', outcome:'simulated' } });
+    await setBalance(50025);
+    const cashTest = await review();
+    assert.equal((await payTest(cashTest)).status,'simulated');
+    await payTest(cashTest,{},409);
+    await review(example,409);
     assert.equal(await actualCount(),beforeDemo);
-    const empty = (await api(owner, employees)).data[0].months.find(m => m.key === example.month);
+    const empty = await testMonth();
+    assert.equal(empty.salary.test.paid,true);
     assert.equal(empty.payments.length,4);
     assert.ok(empty.payments.every(p => p.custom_demo && p.total === '500.25'));
     assert.deepEqual([empty.seconds, empty.completedPay, empty.salary.paid, empty.salary.due],[0,0,0,0]);
@@ -293,25 +492,83 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     assert.equal(demoReceipts.payments.length,2);
     assert.ok(demoReceipts.payments.every(p=>p.status==='simulated' && p.custom_demo));
     assert.equal((await notifications()).length,6);
+    await setBalance(null);
     await pay({ ...cash, month:example.month, expectedEarned:50025, expectedAmount:50025 },409);
     const current = (await api(owner, employees)).data[0].months[0];
-    await simulate({month: current.key});
+    await setBalance(50025,204,owner,{month:current.key});
+    const currentQuote = await review({...example,month:current.key});
+    await payTest(currentQuote,{month:current.key});
+    await setBalance(null,204,owner,{month:current.key});
     assert.deepEqual((await api(owner, employees)).data[0].months[0].salary, current.salary);
+    env.SSLCOMMERZ_USE_TESTBOX = 'true';
+    env.CLIENT_URL = 'http://localhost:5173';
+    env.SERVER_PUBLIC_URL = '';
+    const hosted = { method:'sslcommerz' };
+    await setBalance(999);
+    await payTest(await review(),hosted,409);
+    await setBalance(50025);
+    const hostedQuote = await review();
+    await payTest(hostedQuote,hosted);
+    assert.equal((await testMonth()).salary.test.paid,false);
+    const trial = await payTest(hostedQuote,hosted);
+    assert.equal(trial.gatewayUrl,'https://sandbox.sslcommerz.com/pay');
+    assert.equal(init.total_amount,'500.25');
+    assert.equal(init.currency,'BDT');
+    assert.equal(init.cus_email,'sandbox@example.com');
+    assert.equal(init.ipn_url,undefined);
+    const check = url+'/'+trial.id+'/check';
+    await api(worker,check,'POST',undefined,404);
+    validation = { status:'VALID', amount:'500.25', currency:'BDT', val_id:'demo-val', tran_id:init.tran_id };
+    assert.equal((await api(owner,check,'POST')).status,'simulated');
+    assert.equal((await api(owner,check,'POST')).status,'simulated');
+    assert.equal((await notifications()).length,8);
+    assert.equal(await actualCount(),beforeDemo);
+    const tested = (await api(owner, employees)).data[0].months.find(m => m.key === example.month);
+    assert.equal(tested.salary.due,0);
+    assert.equal(tested.salary.test.paid,true);
+    await payTest(hostedQuote,hosted,409);
+    assert.equal(tested.payments.find(p=>p.id === trial.id).method,'sslcommerz');
     assert.doesNotMatch(JSON.stringify(await api(null,me+'/experience')), /payments|salary|earned|rate|paid/);
   });
   await api(worker,me+'/visibility','PATCH',{visible:false});
   await api(null,me+'/experience','GET',undefined,404);
   await api(owner,staff+'/'+id,'DELETE');
+  assert.equal((await api(null,'/users/'+worker)).ratings.average,4);
   assert.equal((await api(owner,employees)).data[0].jobs,1);
-  assert.equal((await history()).data.find(r=>r.business_id===shop).jobs,1);
+  await t.test('former workers can publish their completed work without becoming bookable again', async () => {
+    const former = async () => (await history()).data.find(r => r.business_id===shop);
+    const visibility = '/service-people/history/'+shop+'/visibility';
+    const find = () => api(customer,'/users/search','POST',{mode:'business',term:'Salon'});
+    const hidden = await former();
+    assert.equal(hidden.jobs,1);
+    assert.equal(hidden.history_public,false);
+    assert.deepEqual((await find()).data,[]);
+    const published = await api(worker,visibility,'PATCH',{visible:true});
+    const shared = await former();
+    assert.equal(shared.id,null);
+    assert.equal(shared.experience_id,published.experience_id);
+    assert.equal(shared.history_public,true);
+    const match = (await find()).data[0];
+    assert.equal(match.id,worker);
+    assert.equal(match.experience[0].id,shared.experience_id);
+    assert.doesNotMatch(JSON.stringify(match),/salary|payments|hourly_wage|Buyer|customer|email|started_at/);
+    assert.deepEqual((await api(null,staff)).data,[]);
+    await api(worker,visibility,'PATCH',{visible:false});
+    assert.deepEqual((await find()).data,[]);
+  });
   const salariesPath = '/payments/salary/mine';
   await api(null, salariesPath, 'GET', undefined, 401);
   assert.deepEqual((await api(owner, salariesPath+'?workerId='+worker)).data, []);
   const receipts = (await api(worker, salariesPath)).data;
-  assert.equal(receipts.length, 7);
+  assert.equal(receipts.length, 8);
+  const notices = (await db.query("SELECT data FROM notifications WHERE type='salary_payment'")).rows;
+  assert.ok(receipts.every(p => Date.parse(p.paid_at) && p.paid_at === p.updated_at));
+  for (const receipt of receipts) {
+    assert.ok(notices.some(n => n.data.paidAt === receipt.paid_at && n.data.testPayment === (receipt.status==='simulated')));
+  }
   assert.ok(receipts.every(p => p.business === 'Salon' && p.name === 'Staff' && p.worker_id === worker));
   assert.equal(receipts.filter(p => p.status === 'paid').length, 2);
-  assert.equal(receipts.filter(p => p.status === 'simulated').length, 5);
+  assert.equal(receipts.filter(p => p.status === 'simulated').length, 6);
   assert.ok(receipts.every((p, i) => i === 0 || p.updated_at <= receipts[i - 1].updated_at));
   assert.doesNotMatch(JSON.stringify(receipts), /"earned"|hourly_wage|gateway_|"failed"|"cancelled"/);
 });

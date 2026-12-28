@@ -12,7 +12,69 @@ process.env.SSLCOMMERZ_STORE_PASSWORD = 'test-password';
 process.env.SSLCOMMERZ_IS_SANDBOX = 'true';
 process.env.SERVER_PUBLIC_URL = 'https://api.example.com';
 if (process.env.PAYMENT_TEST_DB !== '1') process.env.DATABASE_URL = 'postgres://localhost/test';
-const { matchesPayment } = await import('../src/modules/payments/sslcommerz.js');
+const { matchesPayment, onlineMode, onlineUnavailable, startPayment, queryPayment, usesTestbox } =
+  await import('../src/modules/payments/sslcommerz.js');
+
+test('localhost opens the hosted sample store without forwarding private order details', async t => {
+  const { env } = await import('../src/config/env.js');
+  const original = { ...env };
+  t.after(() => Object.assign(env, original));
+  Object.assign(env, {
+    NODE_ENV: 'development', CLIENT_URL: 'http://localhost:5173', PORT: 5010, SERVER_PUBLIC_URL: '',
+    SSLCOMMERZ_STORE_ID: '', SSLCOMMERZ_STORE_PASSWORD: '', SSLCOMMERZ_USE_TESTBOX: 'true',
+  });
+  assert.equal(onlineMode(), 'sslcommerz');
+  assert.ok(usesTestbox());
+  assert.ok(onlineUnavailable('9.99'));
+  assert.equal(onlineUnavailable('10.00'), '');
+  assert.equal(onlineUnavailable('500000.00'), '');
+  assert.ok(onlineUnavailable('500000.01'));
+  let target = 'https://sandbox.sslcommerz.com/pay';
+  let fields;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://sandbox.sslcommerz.com/gwprocess/v4/api.php');
+    assert.equal(options.redirect, 'error');
+    fields = Object.fromEntries(options.body);
+    return Response.json({ status: 'SUCCESS', GatewayPageURL: target });
+  });
+  const start = () => startPayment(
+    { gateway_tran_id: 'abc', total: '65.00', customer_name: 'Private Customer', currency: 'BDT' },
+    { email: 'private@example.com', category: 'Private', items: [{ product_name: 'Private', quantity: 1 }] },
+    { address: 'Private', phone: '01234567890', city: 'Private', postcode: '9999' },
+  );
+  assert.equal(await start(), target);
+  assert.equal(fields.store_id, 'testbox');
+  assert.equal(fields.success_url, 'http://localhost:5010/api/payments/success');
+  assert.equal(fields.ipn_url, undefined);
+  assert.doesNotMatch(JSON.stringify(fields), /private|01234567890|9999/i);
+  for (target of ['https://securepay.sslcommerz.com/pay', 'https://sandbox.sslcommerz.com.example.com/', 'invalid']) {
+    await assert.rejects(start(), /Could not start/);
+  }
+  env.SSLCOMMERZ_STORE_ID = 'incomplete';
+  assert.equal(onlineMode(), null);
+  env.SSLCOMMERZ_STORE_PASSWORD = 'test';
+  assert.equal(usesTestbox(), false);
+  env.SERVER_PUBLIC_URL = 'http://public.example.org';
+  assert.equal(onlineMode(), null);
+  env.SERVER_PUBLIC_URL = 'https://api.example.org';
+  env.SSLCOMMERZ_IS_SANDBOX = 'false';
+  assert.equal(onlineMode(), null);
+  env.SSLCOMMERZ_IS_SANDBOX = 'true';
+  env.NODE_ENV = 'production';
+  env.SSLCOMMERZ_STORE_ID = 'testbox';
+  assert.equal(onlineMode(), null);
+});
+
+test('transaction query only considers matching attempts and keeps ambiguous outcomes pending', async t => {
+  const element = [{ tran_id: 'different', status: 'VALID', val_id: 'wrong' }];
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ APIConnect: 'DONE', element }));
+  const check = () => queryPayment('abc');
+  assert.deepEqual(await check(), { status: 'pending' });
+  element.push({ tran_id: 'abc', status: 'FAILED' }, { tran_id: 'abc', status: 'PROCESSING' });
+  assert.deepEqual(await check(), { status: 'pending' });
+  element.push({ tran_id: 'abc', status: 'VALIDATED', val_id: 'right' });
+  assert.deepEqual(await check(), { valId: 'right' });
+});
 
 test('charge is rounded on the whole order in poisha and delivery is added once', () => {
   const lines = [{ unit_price: '10.25', quantity: 1 }, { unit_price: '10.25', quantity: 2 }];
@@ -72,7 +134,7 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   const stock = async () => (await db.query('SELECT stock_quantity FROM products WHERE id=$1', [product.id])).rows[0].stock_quantity;
 
   const http = globalThis.fetch;
-  let init, validation, failInit = false;
+  let init, validation, lookup, failInit = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const endpoint = new URL(url);
     assert.equal(endpoint.origin, 'https://sandbox.sslcommerz.com');
@@ -80,6 +142,10 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
       init = Object.fromEntries(options.body);
       assert.equal(options.method, 'POST');
       return Response.json(failInit ? { status: 'FAILED' } : { status: 'SUCCESS', GatewayPageURL: endpoint.origin + '/pay' });
+    }
+    if (endpoint.pathname === '/validator/api/merchantTransIDvalidationAPI.php') {
+      assert.equal(endpoint.searchParams.get('tran_id'), init.tran_id);
+      return Response.json({ APIConnect: 'DONE', element: [lookup] });
     }
     assert.equal(endpoint.pathname, '/validator/api/validationserverAPI.php');
     assert.equal(endpoint.searchParams.get('val_id'), validation.val_id);
@@ -117,6 +183,8 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   const cod = await checkout();
   const bill = await invoice(cod.id);
   assert.equal(bill.status, 'pending');
+  assert.equal(bill.paid_at, null);
+  assert.ok((await db.query('SELECT data FROM notifications')).rows.every(n => !n.data.paidAt));
   assert.equal(bill.order_status, 'confirmed');
   assert.equal(bill.total, preview.total);
   assert.equal(await stock(), 7);
@@ -137,22 +205,29 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   assert.equal(init.shipping_method, 'Courier');
   const fields = { tran_id: init.tran_id, val_id: 'check1', amount: '91.37', currency: 'BDT', status: 'VALID' };
   validation = { ...fields, amount: '0.01' };
-  assert.equal(await callback('success', fields), '/payment/failed');
+  assert.equal(await callback('success', fields), '/payment/pending');
   assert.equal((await invoice(online.id)).status, 'pending');
   assert.equal(await stock(), 7);
   validation = fields;
   await callback('ipn', fields, 200);
   assert.equal(await callback('success', fields), '/payment/success');
   assert.equal(await callback('cancel', fields), '/payment/success');
-  assert.equal((await invoice(online.id)).status, 'paid');
+  const onlineBill = await invoice(online.id);
+  assert.equal(onlineBill.status, 'paid');
+  assert.ok(Date.parse(onlineBill.paid_at) > Date.parse(onlineBill.created_at));
+  const paidNotices = (await db.query("SELECT data FROM notifications WHERE data->>'orderId'=$1", [onlineBill.order_id])).rows;
+  assert.equal(paidNotices.length, 2);
+  assert.ok(paidNotices.every(n => n.data.paidAt === onlineBill.paid_at && n.data.testPayment));
   assert.equal(await stock(), 4);
   assert.equal((await db.query('SELECT * FROM notifications')).rowCount, 4);
   assert.equal((await db.query('SELECT * FROM product_history')).rowCount, 2);
 
   for (const [path, state] of [['fail', 'failed'], ['cancel', 'cancelled']]) {
     const attempt = await checkout({ method: 'sslcommerz' });
+    lookup = { tran_id: init.tran_id, status: state.toUpperCase() };
     assert.equal(await callback(path, { tran_id: init.tran_id }), '/payment/' + state);
     assert.equal((await invoice(attempt.id)).status, state);
+    assert.equal((await invoice(attempt.id)).paid_at, null);
   }
   failInit = true;
   await checkout({ method: 'sslcommerz' }, 502);
@@ -165,6 +240,16 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   const waiting = await checkout({ method: 'sslcommerz' });
   await db.query('UPDATE products SET stock_quantity = 0');
   validation = { ...fields, tran_id: init.tran_id, val_id: 'check2', status: 'VALIDATED' };
+  const check = (user, expected) => api(user, 'payments/' + waiting.id + '/check', null, expected, 'POST');
+  await check(owner, 404);
+  lookup = { ...validation, status: 'PROCESSING' };
+  assert.equal((await check(buyer)).status, 'pending');
+  lookup = { ...validation };
+  validation.amount = '91.38';
+  assert.equal((await check(buyer)).status, 'pending');
+  validation.amount = '91.37';
+  assert.equal((await check(buyer)).status, 'paid');
+  assert.equal((await check(buyer)).status, 'paid');
   assert.equal(await callback('success', validation), '/payment/success');
   await callback('ipn', validation, 200);
   const held = await invoice(waiting.id);
@@ -181,10 +266,20 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   await complete(buyer, cod.id, 404);
   await complete(admin, cod.id, 404);
   await complete(owner, waiting.id, 409);
-  await complete(owner, cod.id);
+  const handoff = await complete(owner, cod.id);
   await complete(owner, cod.id, 409);
   const received = await invoice(cod.id);
   assert.equal(received.status, 'paid');
+  assert.ok(Date.parse(received.paid_at) > Date.parse(received.created_at));
+  assert.equal(handoff.paid_at, received.paid_at);
+  const cashNotices = (await db.query("SELECT data FROM notifications WHERE data->>'paymentId'=$1 AND data->>'paidAt' IS NOT NULL", [cod.id])).rows;
+  assert.equal(cashNotices.length, 1);
+  assert.equal(cashNotices[0].data.paidAt, received.paid_at);
+  assert.equal(cashNotices[0].data.testPayment, false);
+  assert.equal((await sales(owner)).find(p => p.id === cod.id).paid_at, received.paid_at);
+  assert.equal((await api(admin, 'admin/transactions')).data.find(p => p.id === online.id).paid_at, onlineBill.paid_at);
+  await complete(owner, online.id);
+  assert.equal((await invoice(online.id)).paid_at, onlineBill.paid_at);
   assert.equal(received.order_status, 'delivered');
   assert.equal(received.delivery_fee, '60.00');
   assert.equal(await stock(), 0);
@@ -239,6 +334,8 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   await checkout(demo('simulated'), 409); // Unavailable when a gateway is configured.
   const { env } = await import('../src/config/env.js');
   env.SSLCOMMERZ_STORE_ID = '';
+  env.SSLCOMMERZ_STORE_PASSWORD = '';
+  env.SSLCOMMERZ_USE_TESTBOX = 'false';
   env.NODE_ENV = 'production';
   await checkout(demo('simulated'), 409);
   env.NODE_ENV = 'development';
@@ -252,7 +349,10 @@ test('checkout, validation, callbacks, stock, notifications and private invoices
   }
   const simulated = await checkout(demo('simulated'));
   assert.equal((await invoice(simulated.id)).status, 'simulated');
+  const simulatedAt = (await invoice(simulated.id)).paid_at;
+  assert.ok(Date.parse(simulatedAt));
   await complete(owner, simulated.id);
+  assert.equal((await invoice(simulated.id)).paid_at, simulatedAt);
   assert.equal((await invoice(simulated.id)).status, 'simulated');
   assert.equal((await invoice(simulated.id)).order_status, 'delivered');
   assert.equal(await stock(), 1);

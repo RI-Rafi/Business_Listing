@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { API_URL, apiRequest } from '../../../api/http.js';
 import NotificationPanel from './NotificationPanel.jsx';
@@ -7,8 +8,33 @@ export default function NotificationBell({ user, onFeatureChange }) {
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const wrapper = useRef(null);
+  const bell = useRef(null);
+  const location = useLocation();
   const socket = useRef(null);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => setOpen(false), [location, user.id]);
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event) {
+      if (!wrapper.current?.contains(event.target)) setOpen(false);
+    }
+    function escape(event) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        bell.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('focusin', dismissOutside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
 
   useEffect(() => {
     const connection = io(new URL(API_URL, window.location.origin).origin, {
@@ -53,12 +79,17 @@ export default function NotificationBell({ user, onFeatureChange }) {
   }
 
   return (
-    <div className="notification-bell-wrap">
-      <button className="notification-bell" type="button" aria-expanded={open} aria-label={`Notifications, ${count} unread`} onClick={() => {
+    <div className="notification-bell-wrap" ref={wrapper}>
+      <button ref={bell} className="notification-bell" type="button" aria-expanded={open}
+        aria-controls={open ? 'notification-panel' : undefined} aria-label={`Notifications, ${count} unread`} onClick={() => {
         if (!open) refreshIfOffline();
         setOpen((value) => !value);
       }}>
-        🔔 <span aria-live="polite">{count}</span>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18.5 10a6.5 6.5 0 0 0-13 0c0 4-1.5 5.5-2.5 7h18c-1-1.5-2.5-3-2.5-7ZM10 20a2.3 2.3 0 0 0 4 0M12 2v1.5" />
+        </svg>
+        {count > 0 && <span aria-live="polite">{count > 99 ? '99+' : count}</span>}
       </button>
       {open && <NotificationPanel revision={revision} onClose={() => setOpen(false)} onChanged={refreshIfOffline} />}
     </div>

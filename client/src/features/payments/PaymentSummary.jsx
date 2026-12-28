@@ -5,10 +5,10 @@ export function money(amount) {
 }
 
 export function methodLabel(payment) {
-  if (payment.custom_demo) return payment.demo_channel + ' · Demo amount';
-  if (payment.method === 'cash') return 'Cash salary';
-  if (payment.method === 'demo') return payment.demo_channel + ' · Local demo';
   if (payment.method === 'sslcommerz') return 'SSLCommerz · Sandbox';
+  if (payment.custom_demo && payment.demo_channel === 'Cash salary') return 'Cash · Test';
+  if (payment.method === 'cash') return 'Cash';
+  if (payment.method === 'demo') return payment.demo_channel + ' · Demo';
   return payment.fulfillment === 'pickup' ? 'Cash on pickup' : 'Cash on delivery';
 }
 
@@ -18,9 +18,25 @@ export function orderLabel(payment) {
   return payment.order_status === 'cancelled' ? 'Cancelled' : 'Confirmed';
 }
 
+export function PaidBadge({ sandbox = false }) {
+  return <span className="payment-status is-paid" title={sandbox ? 'Paid in the SSLCommerz sandbox. No money moved.' : undefined}>
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 8.5 6.4 12 13 4.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+    Paid
+  </span>;
+}
+
 export function PaymentStatus({ payment }) {
+  // The badge describes this transaction. A successful sandbox receipt never settles cash wages.
+  const sandbox = payment.method === 'sslcommerz';
+  if (payment.status === 'paid' || ((sandbox || payment.custom_demo) && payment.status === 'simulated')) {
+    return <PaidBadge sandbox={sandbox} />;
+  }
   const due = payment.method === 'cod' && payment.status === 'pending';
-  return <span className={`payment-status is-${payment.status}`}>{due ? 'Cash due' : payment.status}</span>;
+  return <span className={`payment-status is-${payment.status}`}>
+    {due ? 'Cash due' : payment.status}
+  </span>;
 }
 
 export default function PaymentSummary({ payment }) {
