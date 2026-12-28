@@ -5,6 +5,8 @@ import { RatingSummary } from '../services/components/ServiceRating.jsx';
 import '../services/work.css';
 import './people.css';
 
+const profileBase = window.location.origin + '/people/';
+
 function Directory({ user }) {
   const [term, setTerm] = useState('');
   const [result, setResult] = useState(null);
@@ -15,8 +17,10 @@ function Directory({ user }) {
     setBusy(true);
     setError('');
     try {
+      const value = term.trim();
+      const lookup = value.startsWith(profileBase) ? value.slice(profileBase.length) : value;
       const page = await apiRequest('/users/search', {
-        method: 'POST', body: JSON.stringify({ term: term.trim(), offset }),
+        method: 'POST', body: JSON.stringify({ term: lookup, offset }),
       });
       setResult({ ...page, data: offset ? result.data.concat(page.data) : page.data });
     } catch (err) { setError(err.message); }
@@ -27,9 +31,9 @@ function Directory({ user }) {
     <p className="eyebrow">Local Listing</p>
     <h1>Find people</h1>
     <form className="work-panel people-search" onSubmit={event => { event.preventDefault(); search(); }}>
-      <label htmlFor="people-query">Search members by name, full email or Local Listing ID</label>
+      <label htmlFor="people-query">Search members by name, full email, ID or profile link</label>
       <input id="people-query" type="search" required minLength={2} maxLength={254} value={term}
-        placeholder="Name, email or ID" disabled={busy} onChange={event => {
+        placeholder="Name, email, ID or profile link" disabled={busy} onChange={event => {
           setTerm(event.target.value);
           setResult(null);
           setError('');
@@ -61,28 +65,39 @@ function PublicProfile({ id, user }) {
     return () => controller.abort();
   }, [id]);
 
-  async function copy(text, what) {
+  async function copyProfile() {
+    const url = profileBase + id;
     try {
-      await navigator.clipboard.writeText(text);
-      setNotice(what + ' copied.');
-    } catch { setNotice('Copy this ' + what.toLowerCase() + ' manually — ' + text); }
+      await navigator.clipboard.writeText(url);
+      setNotice('Profile link copied.');
+    } catch { setNotice('Copy this profile link manually — ' + url); }
   }
 
   if (error) return <p className="work-page form-error" role="alert">{error}</p>;
   if (!profile) return <p className="work-page" role="status">Loading member profile…</p>;
   const { name, ratings, experience } = profile;
   return <section className="work-page people-page">
-    <div className="work-actions">
-      {user && <Link className="text-link" to="/people">Find people</Link>}
-      {user?.id === id && <Link className="text-link" to="/services/history">Manage my experience cards</Link>}
-    </div>
+    {user && <div className="work-actions profile-actions">
+      <Link className="button button-small find-people" to="/people">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+        </svg>
+        Find people
+      </Link>
+      {user.id === id && <Link className="button button-small" to="/services/history">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="3" />
+          <circle cx="8" cy="10" r="2" /><path d="M5 16c0-4 6-4 6 0M14 10h5m-5 4h3" />
+        </svg>
+        Manage my experience cards
+      </Link>}
+    </div>}
     <article className="work-panel">
       <p className="eyebrow">Local Listing member</p>
       <h1>{name}</h1>
-      <small>Local Listing ID · {id}</small>
+      <small>Local Listing ID · <span className="member-id">{id}</span></small>
       <div className="work-actions">
-        <button className="button button-small" onClick={() => copy(window.location.origin + '/people/' + id, 'Profile link')}>Copy profile link</button>
-        <button className="category-tab" onClick={() => copy(id, 'ID')}>Copy ID</button>
+        <button className="button button-small" onClick={copyProfile}>Copy profile link</button>
       </div>
       {notice && <small role="status">{notice}</small>}
       <div className="people-rating">

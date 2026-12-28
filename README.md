@@ -54,7 +54,7 @@ Run `npm run db:migrate` to apply the service history, salary and rating migrati
 
 ### Finding members and rating completed services
 
-- Sign in and open **People** to find active Local Listing members by part of a name, a full email address or a full Local Listing ID. Use **Profile → Public profile → Copy ID** to share your own ID. Search results do not list email addresses.
+- Sign in and open **People** to find active Local Listing members by part of a name, a full email address, a Local Listing ID or a profile link. Use **Profile → Public profile → Copy profile link** to share your profile. Search results do not list email addresses.
 - As the customer, book a service. Once the worker marks it **Completed** or the service timer ends, choose one to five stars at the shop or in **Services → Services received** and press **Submit**. Each completed booking accepts one score from its customer.
 - Shop listings and experience cards show the worker’s average and rating count at that business. Public profiles show the overall average and star distribution across businesses. Ratings remain public when a worker keeps their service history private. Only shared histories appear on the profile.
 - **Profile → Service history → Copy profile link** and the QR on the PNG both lead to the public profile. Generate the card from the deployed site for an externally reachable link. A link generated on localhost points to the viewer’s own device.
