@@ -43,14 +43,21 @@ Run `npm run db:migrate` when updating an existing installation. Migration 014 a
 
 ## Service history and salary
 
-Run `npm run db:migrate` to apply `020_service_history.sql`, `021_salary_payments.sql` and `022_salary_demos.sql`. The app calculates wages in BDT, records cash payments and supports free online simulations.
+Run `npm run db:migrate` to apply the service history, salary and rating migrations through `025_service_ratings.sql`. The app calculates wages in BDT, records cash payments and supports free online simulations.
 
 1. **Owner** — Open **Profile → Edit profile** on the business card. Set the service seat limit and click **Save settings**. Enter another registered account’s email, choose a free seat, enter the hourly rate and send the invitation.
 2. **Employee** — Accept the invitation in **Services** or through notifications. Use **Clock in at store** or **Selling products** to record work. Use **Clock out** for a break or when leaving, even if the browser will be closed. Availability alone is unpaid.
 3. **Bookings** — Accept a booking and press **Customer present** to start the timer. Press **Completed** or let it expire. The customer timer pauses any store or sales clock and that clock resumes at completion. Only one business can count a person's time at once.
 4. **Profile → Service history** shows assignments, work hours and daily entries. Each assignment starts private. Turning on its public history adds a link at the shop showing completed service dates and durations, plus total experience. Pay, phone numbers, customer identities and precise shift times are excluded. Switch off sharing to disable the link. A downloaded PNG stays with whoever received it.
 5. **Share card** uses the device share sheet when available. **Download PNG** saves the same experience summary for upload to social media. Both work without publishing the history.
-6. **Owner → Profile → See employee records** opens that business's staff list. Choose a person by name or email, then a monthly card and a date. The current and previous months are always shown, with older months when there is recorded work. Refresh for a new calculation while a clock is running. Rate changes apply to future work after clock-out.
+6. **Owner → Profile → See employee records** shows each worker's hours and balance due this month. Choose a worker, use the month selector to review another month, and expand a date to see individual shifts and rates. While a shift is running the open page updates every 30 seconds. **Refresh** updates the figures immediately. Use **Edit rate** after clock-out to set a rate for future work.
+
+### Finding members and rating completed services
+
+- Sign in and open **People** to find active Local Listing members by part of a name, a full email address or a full Local Listing ID. Use **Profile → Public profile → Copy ID** to share your own ID. Search results do not list email addresses.
+- As the customer, book a service. Once the worker marks it **Completed** or the service timer ends, choose one to five stars at the shop or in **Services → Services received** and press **Submit**. Each completed booking accepts one score from its customer.
+- Shop listings and experience cards show the worker’s average and rating count at that business. Public profiles show the overall average and star distribution across businesses. Ratings remain public when a worker keeps their service history private. Only shared histories appear on the profile.
+- **Profile → Service history → Copy profile link** and the QR on the PNG both lead to the public profile. Generate the card from the deployed site for an externally reachable link. A link generated on localhost points to the viewer’s own device.
 
 ### How the salary is calculated
 
@@ -58,33 +65,36 @@ The database records a single time period for each activity and saves the rate w
 
 ### Paying a worker
 
-Open **See employee records**, choose the worker and month, then click **Pay salary**. The owner can pay the full outstanding amount for completed work. An ongoing shift appears in the monthly estimate and becomes payable after clock-out. Later work in the same month creates a new balance. Salary has no delivery fee or shopping service charge.
+Open **See employee records** and choose a worker and month. **Current balance due** includes active work and subtracts cash already paid that month. A positive balance opens a separate checkout page through **Pay salary**. The amount stays fixed during confirmation while later work counts toward the next payment. Leaving checkout keeps the balance **Not paid**. If you leave the gateway, you can check the result or retry directly. A new attempt replaces an unfinished one.
 
-- **Simulate salary** lets the business owner demonstrate checkout for an accepted worker, even with zero hours or wages. In local demo mode, edit **Demo earnings** (defaults to ৳500), pick a test channel or cash, and choose **Simulate success**. The worker receives an in-app notification and a printable demo receipt. Repeat as needed. The API stores examples separately in `salary_demos`, leaving actual hours, wages and payments unchanged.
-- **Cash salary** records money already handed to the worker. Confirm the amount before recording it. Only this option reduces the amount owed.
-- **SSLCommerz · Sandbox** shares the checkout settings below. In local demo mode choose bKash, Nagad, Visa or Mastercard and simulate success, failure or cancellation. A successful test covers those hours once. Both online modes leave actual cash due and transfer no funds.
+For example, three hours at ৳120 per hour earns ৳360. If the owner already paid ৳120 this month, the balance due is ৳240. After paying that balance, another 30 minutes at the same rate adds ৳60 to the next payment.
+
+- **Pay salary → Cash** records money already handed to the worker. Confirm the amount before recording it. Only this option reduces the amount owed.
+- **Pay salary → SSLCommerz · Sandbox → Continue to SSLCommerz** opens the test gateway. For example, 30 minutes at ৳120 per hour gives a test amount of ৳60. Choose **Mobile Banking → bKash → Success**. Once the server confirms the result, the SSLCommerz entry shows a green **Paid** badge. Select **View receipt** to see the test receipt. The ৳60 stays due in cash. The next test covers only new earnings. To retry an interrupted verification, select **Check status** on the worker’s monthly record.
+- **Test custom amount → Set balance** saves a test balance for the selected worker and month, including months with zero earnings. This step creates no payment or notification. Click **Pay salary**, then choose **Cash → Record test payment** or **SSLCommerz · Sandbox → Continue to SSLCommerz**. Success turns **Not paid** into a green **Paid** badge and clears the test balance. **Use calculated balance** restores the actual balance, including any time worked during the test. Test receipts stay separate in `salary_demos`.
 - **Profile → Salary history** shows your own cash payments and successful simulations across businesses, newest first. Filter by business or open a receipt to print it. Only recorded cash counts toward the total. Receipts also appear in **My service history** and the owner's employee records. The worker receives an in-app notification for cash payments and successful simulations. Rates, outstanding balances and failed attempts stay with the owner. Public experience cards never include salary data.
 
-`server/src/modules/service-people/salary.js` recalculates the balance from completed work and prior payments. `salary.routes.js` handles checkout and sandbox callbacks under `/api/payments/salary`. The integration test uses temporary tables, mocks the gateway and rolls back example shifts and payments. Set `$env:SERVICE_HISTORY_TEST_DB='1'` before running `npm.cmd test` to include it.
+`server/src/modules/service-people/salary.js` recalculates pay from saved shifts, active work and prior payments at both review and confirmation. `salary.routes.js` handles checkout and sandbox callbacks under `/api/payments/salary`. The integration test uses temporary tables, mocks the gateway and rolls back example shifts and payments. Set `$env:SERVICE_HISTORY_TEST_DB='1'` before running `npm.cmd test` to include it.
 
 ## Payments
 
-Run `npm run db:migrate` to install migrations 018 and 019, then `npm run dev`. The local demo requires no payment account or SDK.
+Run `npm run db:migrate` and `npm run dev`. Use `http://localhost:5173` on the same computer as the API. Online checkout uses the SSLCommerz sandbox only. No real money moves.
 
 ### Shopping and order history
 
 1. Sign in and open another owner's shop. Select **Add to cart** on one or more products. **Request** still sends a separate request to the owner without placing an order.
 2. Open **Cart** to change quantities or remove items. Each account has its own cart in this browser. Each shop has its own checkout, delivery fee and invoice. Other shops' items stay in the cart.
 3. Enter a phone number and delivery address at checkout. Two ৳50 items cost ৳100 plus a ৳2 service charge and one ৳60 delivery fee, for a total of ৳162. The service charge applies to the merchandise only.
-4. Choose cash or **SSLCommerz · Sandbox**. Without gateway credentials in development, selecting the latter opens a local simulator. Pick bKash, Nagad, Visa or Mastercard and choose **Continue to demo**. Simulated success creates a real order record, deducts inventory and sends notifications. It is labeled **Simulated** and transfers no money. Failure or cancellation keeps the items in the cart. Use test shops and data for demos.
+4. Choose cash or **SSLCommerz · Sandbox**. Choose **Continue to SSLCommerz** and use only test details. On the hosted page, try **Mobile Banking → bKash → Success**. A verified test creates an order, deducts inventory and notifies the shop. Use a test shop and test data. Failed or cancelled payments leave the cart intact.
 5. Open **Profile → Order history → Personal orders** to see purchases, shop names, order status and printable invoices. Under **Business orders**, the filter starts at **All businesses**. Select a business to narrow the list. The **Business orders** button on an individual shop opens only that shop’s history.
 6. After delivery, only the shop owner can mark an order delivered. For cash orders, confirm only after collecting cash. This marks the payment paid and notifies the customer. A demo stays simulated. Admins can open **Admin transactions** to see all attempts.
 
-### Optional SSLCommerz sandbox
+### SSLCommerz sandbox setup
 
-1. [Register a free test store](https://developer.sslcommerz.com/registration/). Add its `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` to the existing ignored `server/.env`. Keep `SSLCOMMERZ_IS_SANDBOX=true`. Setting it to false disables online payments. This project never uses the live gateway.
-2. Set `SERVER_PUBLIC_URL` to an HTTPS address that reaches the Express server on port 5000, with no `/api` suffix. For a temporary demo with [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), run `cloudflared tunnel --url http://localhost:5000` and use the printed HTTPS URL. This makes the API reachable over the internet. Use a test database and stop the tunnel after the demo.
-3. Keep `CLIENT_URL=http://localhost:5173` when using the same computer for checkout. Restart the API after changing `.env`. Use test contact details and the [official sandbox payment options](https://sandbox.sslcommerz.com/docs). Totals must be between ৳10 and ৳500,000 for online checkout.
+- **Local development** uses the [official sample store](https://sandbox.sslcommerz.com/docs) when both store credentials are blank. Use `NODE_ENV=development` and `CLIENT_URL=http://localhost:5173`. Leave `SERVER_PUBLIC_URL` empty for a local browser return. The server sends synthetic names, addresses, contact details and product descriptions to this shared store. The amount, quantity, transaction reference and callback URLs reach SSLCommerz. Use only test data and amounts between ৳10 and ৳500,000.
+- **Interrupted checkout** can be checked from **Order history → Personal orders → Check payment → Check status**, or the worker’s monthly salary panel. On localhost the browser carries the result back. If it closes, the server can use [transaction lookup](https://sandbox.sslcommerz.com/doc/v4/order-query.html) followed by validation. A pending or risky result cannot confirm an order or issue a salary receipt.
+- **Your own sandbox store** takes precedence when you set both `SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWORD` in the ignored `server/.env`. [Create a test store](https://developer.sslcommerz.com/registration/) if needed. This mode sends the entered contact details to the sandbox. For server notifications (IPN), set `SERVER_PUBLIC_URL` to a public HTTPS origin reaching Express without an `/api` suffix. The API supplies `/api/payments/ipn` for orders and `/api/payments/salary/ipn` for salaries. Production requires private sandbox credentials and a public HTTPS API.
+- **Offline simulator** is available in development by setting `SSLCOMMERZ_USE_TESTBOX=false` with both store credentials empty. To disable all online methods set `SSLCOMMERZ_IS_SANDBOX=false`. Restart the API after editing `server/.env`.
 
 ### Code walkthrough
 
@@ -93,12 +103,13 @@ Run `npm run db:migrate` to install migrations 018 and 019, then `npm run dev`. 
 - **Check a payment** in `sslcommerz.js`. The success callback and server notification (IPN) both use the [order validation API](https://sandbox.sslcommerz.com/doc/v4/order-validation.html). Only a matching validation can change the transaction to paid. A conditional database update ensures stock and notifications are processed once. If another sale used the last unit during online payment, the paid order stays pending for the shop to resolve and both parties are alerted.
 - **Change the screens** in `client/src/features/payments`. Checkout and the printable invoice share `PaymentSummary.jsx`.
 
-To test both methods without a gateway account, run the following in PowerShell from the project root. The integration test uses temporary PostgreSQL tables, rolls back all test rows and simulates gateway responses.
+To test order and salary payments without a gateway account, run the following in PowerShell from the project root. The integration test uses temporary PostgreSQL tables, rolls back all test rows and simulates gateway responses.
 
 ```powershell
 $env:PAYMENT_TEST_DB = '1'
+$env:SERVICE_HISTORY_TEST_DB = '1'
 npm.cmd test
-Remove-Item Env:PAYMENT_TEST_DB
+Remove-Item Env:PAYMENT_TEST_DB, Env:SERVICE_HISTORY_TEST_DB
 ```
 
 ## Business verification
@@ -144,8 +155,7 @@ the item also removes its photos.
 Owners can use **My Listings → List an item → Add a photo**, or **Edit item**
 to add photos later. To remove a saved photo, select **Remove** under its thumbnail
 and save the item. Cancel discards the selection. Select JPEG, PNG or WebP files up to 8 MiB and 64
-megapixels each. Visitors can use **Inspect item** to browse and download the
-originals. Clicking a photo opens the enlarged viewer with hover zoom on desktop.
+megapixels each. **Inspect item** expands one gallery at a time in every shop and storefront. Visitors can browse and download the original photos. Clicking a photo opens the enlarged viewer with hover zoom on desktop.
 
 Owners can select **Use as thumbnail** when listing or editing an item.
 Migration `008_listing_thumbnails.sql` enables this selection. If no photo

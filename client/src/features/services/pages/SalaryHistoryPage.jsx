@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { apiRequest } from '../../../api/http.js';
 import { money } from '../../payments/PaymentSummary.jsx';
 import { SalaryPaymentRow } from '../components/SalaryPayments.jsx';
-import { monthLabel } from '../components/WorkMonths.jsx';
+import { monthLabel } from '../workTime.js';
+import '../work.css';
 
 export default function SalaryHistoryPage() {
   const [payments, setPayments] = useState([]);
@@ -43,14 +44,14 @@ export default function SalaryHistoryPage() {
       : error ? <p className="form-error" role="alert">{error}</p>
       : !payments.length ? <div className="work-panel">
         <h2>No salary receipts yet</h2>
-        <p>When a business records your cash salary or completes a simulation, your receipt will appear here.</p>
+        <p>Your salary receipts will appear here when your employer records a payment.</p>
         <Link className="button button-small" to="/services">My Services</Link>
       </div> : <div className="work-panel">
         <div className="salary-summary">
           <div>
-            <h2>Cash salary recorded</h2>
-            <strong>{money(cash / 100)}</strong>
-            <small>Simulated payments are excluded from this total.</small>
+            <h2>Total cash paid</h2>
+            <strong className={cash ? 'salary-paid' : undefined}>{money(cash / 100)}</strong>
+            {visible.some(p => p.status === 'simulated') && <small>Excludes test payments.</small>}
           </div>
           {businesses.size > 1 && <label className="order-filter">Business
             <select value={businessId} onChange={event => setBusinessId(event.target.value)}>

@@ -3,7 +3,7 @@ import { pool } from '../../config/database.js';
 import { recordProductHistory } from '../analytics/history.service.js';
 import { withNotificationTransaction } from '../notifications/notification.service.js';
 import { calculateTotals, SERVICE_CHARGE_RATE, DELIVERY_FEE } from './constants.js';
-import { onlineMode, onlineUnavailable, verifyPayment } from './sslcommerz.js';
+import { onlineMode, onlineUnavailable, usesTestbox } from './sslcommerz.js';
 
 function reject(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -43,7 +43,7 @@ async function readCart(db, customerId, { items }, lock = false) {
 export async function quote(customerId, input) {
   const { full_name, email, category, ...cart } = await readCart(pool, customerId, input);
   return { ...cart, rate: SERVICE_CHARGE_RATE, deliveryFee: DELIVERY_FEE,
-    onlineMode: onlineMode(), onlineUnavailable: onlineUnavailable(cart.total) };
+    onlineMode: onlineMode(), testbox: usesTestbox(), onlineUnavailable: onlineUnavailable(cart.total) };
 }
 
 export function createOrder(customerId, input) {
@@ -79,8 +79,8 @@ export function createOrder(customerId, input) {
     const { rows: [payment] } = await db.query(
       `INSERT INTO transactions (order_id, customer_id, business_id, subtotal, service_charge,
          delivery_fee, total, method, status, gateway_tran_id, product_name, business_name,
-         customer_name, delivery_phone, demo_channel)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+         customer_name, delivery_phone, demo_channel, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,statement_timestamp()) RETURNING *`,
       [order.id, customerId, business_id, subtotal, service_charge, delivery_fee, total, method, status,
         method === 'sslcommerz' ? randomBytes(15).toString('hex') : null, summary,
         cart.business_name, cart.full_name, phone, demo?.channel],
@@ -122,6 +122,10 @@ async function confirmOrder(db, writer, payment) {
 
   const { fulfillment, delivery_address, owner_id } = items[0];
   const data = { businessName: payment.business_name, businessId: payment.business_id, orderId: payment.order_id };
+  if (payment.status === 'paid' || payment.status === 'simulated') {
+    data.paidAt = payment.updated_at;
+    data.testPayment = payment.method !== 'cod';
+  }
   const action = fulfillment === 'pickup' ? 'pickup' : 'delivery';
   const paymentText = { cod: 'due on ' + action, demo: 'simulated (no money transferred)', sslcommerz: 'paid in sandbox' };
   const list = items.map(item => `${item.quantity} × ${item.product_name ?? payment.product_name}`).join(', ');
@@ -129,7 +133,7 @@ async function confirmOrder(db, writer, payment) {
   const details = `${list} · ৳${payment.total} ${paymentText[payment.method]}.${warning}`;
   await writer.createNotification({
     userId: payment.customer_id, type: 'payment',
-    title: payment.method === 'demo' ? 'Demo order confirmed' : payment.status === 'paid' ? 'Payment received' : 'Order confirmed',
+    title: payment.method === 'demo' ? 'Demo order confirmed' : payment.status === 'paid' ? 'Order paid in sandbox' : 'Order confirmed',
     message: escapeText(details), data: { ...data, paymentId: payment.id },
   });
   await writer.createNotification({
@@ -142,7 +146,7 @@ async function confirmOrder(db, writer, payment) {
 export function completeOrder(ownerId, id) {
   return withNotificationTransaction(async (db, writer) => {
     const { rows: [order] } = await db.query(
-      `SELECT o.id, o.status, o.fulfillment, t.customer_id, t.business_name, t.method, t.status AS payment_status
+      `SELECT o.id, o.status, o.fulfillment, t.customer_id, t.business_name, t.method, t.status AS payment_status, t.updated_at
          FROM transactions t JOIN orders o ON o.id=t.order_id JOIN businesses b ON b.id=o.business_id
          JOIN users u ON u.id=b.owner_id AND u.is_active
         WHERE t.id=$1 AND b.owner_id=$2 FOR UPDATE OF t, o`, [id, ownerId],
@@ -150,15 +154,23 @@ export function completeOrder(ownerId, id) {
     if (!order) reject('Order not found.', 404);
     if (order.status !== 'confirmed') reject('Only confirmed orders can be completed.', 409);
     const cash = order.method === 'cod';
-    if (cash) await db.query("UPDATE transactions SET status='paid', updated_at=NOW() WHERE id=$1", [id]);
+    // Cash is collected at handoff. Delivery preserves the original online payment time.
+    let paidAt = order.updated_at;
+    if (cash) {
+      const { rows: [payment] } = await db.query(
+        "UPDATE transactions SET status='paid', updated_at=statement_timestamp() WHERE id=$1 RETURNING updated_at", [id],
+      );
+      paidAt = payment.updated_at;
+    }
     await db.query("UPDATE orders SET status='delivered', payment_status=$2, updated_at=NOW() WHERE id=$1",
       [order.id, cash ? 'paid' : order.payment_status]);
     const action = order.fulfillment === 'pickup' ? 'picked up' : 'delivered';
     await writer.createNotification({
       userId: order.customer_id, type: 'payment', title: 'Order ' + action,
       message: 'Your order was ' + action + '.' + (cash ? ' Cash payment received.' : ''),
-      data: { paymentId: id, businessName: order.business_name, orderId: order.id },
+      data: { paymentId: id, businessName: order.business_name, orderId: order.id, paidAt, testPayment: !cash },
     });
+    return paidAt;
   });
 }
 
@@ -166,22 +178,25 @@ function escapeText(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-export async function acceptPayment(tranId, valId) {
-  const { rows: [payment] } = await pool.query(
-    "SELECT * FROM transactions WHERE gateway_tran_id = $1 AND method = 'sslcommerz'", [tranId],
+export async function findOrderAttempt({ tranId, id, userId }) {
+  const { rows } = await pool.query(
+    `SELECT * FROM transactions WHERE method = 'sslcommerz' AND
+       ${tranId ? 'gateway_tran_id = $1' : 'id = $1 AND customer_id = $2'}`,
+    tranId ? [tranId] : [id, userId],
   );
-  if (!payment) return null;
-  if (payment.status === 'paid') return payment.gateway_val_id === valId ? payment : null;
-  // No database locks are held while we call the gateway.
-  if (!await verifyPayment(payment, valId)) return null;
+  return rows[0];
+}
+
+export function finishOrderAttempt(payment, { status, valId }) {
+  if (!valId) return closeAttempt(payment.gateway_tran_id, status);
   return withNotificationTransaction(async (db, writer) => {
     // If the browser and IPN arrive together, only one UPDATE returns a row.
     const { rows: [paid] } = await db.query(
-      `UPDATE transactions SET status = 'paid', gateway_val_id = $2, updated_at = NOW()
-       WHERE id = $1 AND status <> 'paid' RETURNING *`, [payment.id, valId],
+      `UPDATE transactions SET status = 'paid', gateway_val_id = $2, updated_at = statement_timestamp()
+       WHERE id = $1 AND status = 'pending' RETURNING *`, [payment.id, valId],
     );
     if (paid) await confirmOrder(db, writer, paid);
-    return paid ?? { ...payment, status: 'paid' };
+    return paid ?? (await db.query('SELECT * FROM transactions WHERE id=$1', [payment.id])).rows[0];
   });
 }
 

@@ -155,5 +155,6 @@ test('owner submission, separate live badge, read receipt and directory removal'
   await api(owner, submit, 'POST', idea, 404);
   assert.equal((await api(admin, inbox)).data[0].available, false);
   await db.query('UPDATE users SET is_active=false WHERE id=$1', [admin]);
-  await api(admin, inbox, 'GET', undefined, 403);
+  // Disabling the account invalidates its session before the admin role check.
+  await api(admin, inbox, 'GET', undefined, 401);
 });

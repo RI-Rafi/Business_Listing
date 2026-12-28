@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import useServiceAvailability, { acceptanceSeconds, isPendingBooking } from '../useServiceAvailability.js';
 import { apiRequest } from '../../../api/http.js';
+import { RateService, RatingSummary } from './ServiceRating.jsx';
+import { dayLabel, timeLabel } from '../workTime.js';
 import StaffInvitation from './StaffInvitation.jsx';
 import WorkControls from './WorkControls.jsx';
 
@@ -36,8 +38,9 @@ export default function ServicePeople({ businessId, category, isOwner, canManage
         : statusText[person.status] || person.status;
       return <article className={`service-person service-${person.status}`} key={person.id}>
         <div>
-          <strong>{person.name}</strong>{person.seat_number && <span> · Seat {person.seat_number}</span>}
+          <strong><Link to={`/people/${person.user_id}`}>{person.name}</Link></strong>{person.seat_number && <span> · Seat {person.seat_number}</span>}
           <p>{person.service_name} · <b>{status}</b></p>
+          <RatingSummary ratings={person.ratings} />
           {seconds > 0 && <small>Accept within {seconds} seconds</small>}
           {isOwner && person.email && <small>{person.email}</small>}
         </div>
@@ -50,6 +53,10 @@ export default function ServicePeople({ businessId, category, isOwner, canManage
           <button type="button" className="category-tab" onClick={() => {
             if (window.confirm(`Remove ${person.name} from this seat?`)) act(`/businesses/${businessId}/service-people/${person.id}`, 'DELETE');
           }}>Remove from seat</button>
+        </div>}
+        {person.unrated && <div className="recent-service">
+          <p>{person.unrated.service_name || 'Service'} completed {dayLabel(person.unrated.ended_at)} at {timeLabel(person.unrated.ended_at)}</p>
+          <RateService key={person.unrated.id} service={person.unrated} onRated={load} />
         </div>}
       </article>;
     })}

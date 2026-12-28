@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../../api/http.js';
 import { useCart } from './Cart.jsx';
-import { ContactFields, DemoMethods } from './PaymentFields.jsx';
+import { ContactFields, DemoMethods, PaymentMethods, SandboxNotice } from './PaymentFields.jsx';
 import PaymentSummary, { money } from './PaymentSummary.jsx';
 
 export default function CheckoutPage({ user }) {
@@ -79,21 +79,12 @@ export default function CheckoutPage({ user }) {
           <h2>Delivery details</h2>
           <p className="payment-muted">{user.fullName} · {user.email}</p>
           <ContactFields phone={user.phone} />
-          <fieldset className="payment-methods">
-            <legend>Payment method</legend>
-            <label>
-              <input type="radio" name="payment" checked={!online} onChange={() => setOnline(false)} />
-              <span><strong>Cash on delivery</strong>
-                <small>Pay when you receive your order.</small></span>
-            </label>
-            <label>
-              <input type="radio" name="payment" checked={online} onChange={() => setOnline(true)} />
-              <span><strong>SSLCommerz · Sandbox</strong>
-                <small>{quote?.onlineUnavailable || (quote?.onlineMode === 'demo'
-                  ? 'Local simulation · No money will move.' : 'Test bKash, Nagad, Visa or Mastercard through SSLCommerz.')}</small>
-              </span>
-            </label>
-          </fieldset>
+          <PaymentMethods cashLabel="Cash on delivery" cashDescription="Pay when you receive your order."
+            onlineMode={quote?.onlineMode} onlineUnavailable={quote?.onlineUnavailable}
+            online={online} setOnline={setOnline} disabled={submitting} />
+          {method === 'sslcommerz' && <SandboxNotice testbox={quote.testbox}>
+            A successful test places an order, reduces stock and notifies the shop.
+          </SandboxNotice>}
           {method === 'demo' && <DemoMethods channel={channel} setChannel={setChannel} />}
         </div>
         <aside className="payment-panel checkout-summary">
@@ -106,7 +97,6 @@ export default function CheckoutPage({ user }) {
           <button className="button" disabled={!ready || submitting}>
             {submitting ? 'Processing…' : !online ? 'Place order' : method === 'demo' ? 'Continue to demo' : 'Continue to SSLCommerz'}
           </button>
-          <Link to="/cart" className="text-link">Edit quantities in cart</Link>
         </aside>
       </form>
       <dialog ref={dialog} className="payment-panel demo-dialog" aria-labelledby="demo-title"

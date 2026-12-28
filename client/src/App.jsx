@@ -25,6 +25,8 @@ const TrashPage = lazy(() => import('./features/notifications/pages/TrashPage.js
 const NotificationBell = lazy(() => import('./features/notifications/components/NotificationBell.jsx'));
 const ServiceHistoryPage = lazy(() => import('./features/services/pages/ServiceHistoryPage.jsx'));
 const SalaryHistoryPage = lazy(() => import('./features/services/pages/SalaryHistoryPage.jsx'));
+const SalaryCheckoutPage = lazy(() => import('./features/services/pages/SalaryCheckoutPage.jsx'));
+const PeoplePage = lazy(() => import('./features/people/PeoplePage.jsx'));
 const MyServicesPage = lazy(() => import('./features/services/pages/MyServicesPage.jsx'));
 const FeatureRequestsPage = lazy(() => import('./features/feature-requests/FeatureRequestsPage.jsx'));
 const VerificationPage = lazy(() => import('./features/verification/VerificationPage.jsx'));
@@ -94,6 +96,7 @@ function Layout({ user, onSignOut, featureRevision, refreshFeatures, children })
             <Link to="/map">Map</Link>
             <Link to={user ? '/services' : '/#services'}>Services</Link>
             {user && <>
+              <Link to="/people">People</Link>
               <Link to="/bookmarks">Bookmarks</Link>
               <Link to="/deals">Deals</Link>
               <Link to="/reminders">Reminders</Link>
@@ -193,9 +196,13 @@ export default function App() {
           <Route path="/login" element={<AuthPage key="login" onAuthenticated={authenticated} />} />
           <Route path="/register" element={<AuthPage key="register" onAuthenticated={authenticated} register />} />
           <Route path="/listings" element={<ProtectedListings user={user} loading={loading} />} />
+          <Route path="/people" element={protectedPage(<PeoplePage user={user} />)} />
+          <Route path="/people/:id" element={<PeoplePage key={appLocation.pathname} user={user} />} />
           <Route path="/services/history" element={protectedPage(<ServiceHistoryPage key="mine" />)} />
           <Route path="/services/salary-history" element={protectedPage(<SalaryHistoryPage key={user?.id} />)} />
           <Route path="/businesses/:businessId/employees" element={protectedPage(<ServiceHistoryPage key={appLocation.pathname} />)} />
+          <Route path="/businesses/:businessId/employees/:workerId/salary/:month/checkout"
+            element={protectedPage(<SalaryCheckoutPage key={appLocation.pathname} />)} />
           <Route path="/experience/:id" element={<ServiceHistoryPage key={appLocation.pathname} />} />
           <Route path="/services" element={<ProtectedFeature user={user} loading={loading} from="/services"><MyServicesPage /></ProtectedFeature>} />
           <Route path="/businesses" element={<ProtectedListings user={user} loading={loading} directory />} />

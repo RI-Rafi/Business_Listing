@@ -8,6 +8,7 @@ import { AddToCart } from '../../payments/Cart.jsx';
 
 const blank = () => ({ name: '', price: '', quantity: '', unit: 'Per Item' });
 export default function MarketInventory({
+  inspection,
   businessId,
   isOwner,
   businessName = '',
@@ -90,7 +91,7 @@ export default function MarketInventory({
           onShared={(msg) => setNotice(msg)}
         />
 
-        <InspectItemPhotos key={item.updated_at || item.id} businessId={businessId} product={item} />
+        <InspectItemPhotos inspection={inspection} key={item.updated_at || item.id} businessId={businessId} product={item} />
 
         {isOwner ? (
           <button className="category-tab" onClick={() => setEditingItem({ ...item, removedIds: [] })}>

@@ -1,0 +1,21 @@
+.people-page { max-width: 760px; }
+.people-page .eyebrow { margin: 0; }
+.people-page h1 { margin-bottom: 1rem; }
+.people-search { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .65rem; }
+.people-search label, .people-search small { grid-column: 1 / -1; }
+.people-search label { font-weight: 650; }
+.people-search input { width: 100%; border: 1px solid #a0b6d2; border-radius: .7rem; padding: .75rem; color: inherit; }
+.people-search button:disabled { opacity: .6; cursor: default; }
+.people-result, .people-rating { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .9rem; }
+.people-result { padding: 1rem 1.25rem; text-decoration: none; margin-bottom: .75rem; }
+.people-result:hover, .people-result:focus-visible { border-color: var(--blue); }
+.people-result strong { font-size: 1.1rem; }
+.people-rating { border-top: 1px solid var(--line); padding-top: 1.25rem; margin-top: 1.5rem; }
+.people-rating h2 { margin-top: 0; }
+.people-rating .rating-summary { font-size: 1.5rem; }
+.people-rating > div { flex: 1 1 14rem; }
+.people-stars { display: grid; grid-template-columns: 2rem 1fr 2.5rem; align-items: center; gap: .7rem; font-size: .87rem; }
+.people-stars progress { width: 100%; accent-color: #be7007; }
+@media (max-width: 420px) {
+  .people-search { grid-template-columns: 1fr; }
+}

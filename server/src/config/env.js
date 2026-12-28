@@ -9,6 +9,7 @@ const envSchema = z.object({
   SSLCOMMERZ_STORE_ID: z.string().trim().default(''),
   SSLCOMMERZ_STORE_PASSWORD: z.string().trim().default(''),
   SSLCOMMERZ_IS_SANDBOX: z.enum(['true', 'false']).default('true'),
+  SSLCOMMERZ_USE_TESTBOX: z.enum(['true', 'false']).default('true'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must contain at least 16 characters'),
   GEOAPIFY_API_KEY: z.string().optional().default(''),

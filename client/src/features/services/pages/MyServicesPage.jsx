@@ -2,7 +2,31 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../../api/http.js';
 import useServiceAvailability, { acceptanceSeconds, isPendingBooking } from '../useServiceAvailability.js';
+import { RateService } from '../components/ServiceRating.jsx';
+import { dayLabel, timeLabel } from '../workTime.js';
 import WorkControls from '../components/WorkControls.jsx';
+
+function ReceivedServices() {
+  const { people: services, load, loadError } = useServiceAvailability('/service-people/received', 30000);
+  const [limit, setLimit] = useState(5);
+  return <section className="work-panel received-services">
+    <header>
+      <h2>Services received</h2>
+      <button type="button" className="category-tab" onClick={load}>Refresh</button>
+    </header>
+    {loadError && <p role="alert" className="form-error">{loadError}</p>}
+    {!loadError && !services.length && <p>After a booking is completed, you can rate the service here.</p>}
+    {services.slice(0,limit).map(service => <article className="received-service" key={service.id}>
+      <div>
+        <strong>{service.service_name || 'Service'} · {service.business}</strong>
+        <div><Link className="text-link" to={`/people/${service.worker_id}`}>{service.worker}</Link></div>
+        <small>{dayLabel(service.ended_at)} at {timeLabel(service.ended_at)} (Dhaka)</small>
+      </div>
+      <RateService service={service} onRated={load} />
+    </article>)}
+    {services.length > limit && <button className="category-tab" onClick={() => setLimit(limit+10)}>Show more</button>}
+  </section>;
+}
 
 export default function MyServicesPage() {
   const { people: assignments, clock, load, loadError } = useServiceAvailability('/service-people/mine', 5000);
@@ -22,7 +46,8 @@ export default function MyServicesPage() {
         <Link className="button button-small" to="/services/history">My service history</Link>
         <Link className="text-link" to="/listings">Profile</Link>
       </div>
-      <p>Manage invitations, track your time at the store and accept bookings.</p>
+      <ReceivedServices />
+      <h2>My assignments</h2>
       {(error || loadError) && <p className="form-error" role="alert">{error || loadError}</p>}
       {assignments.length === 0 ? <p>No service assignments yet.</p> : (
         <div className="directory-grid">
