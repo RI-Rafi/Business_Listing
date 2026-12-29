@@ -173,7 +173,8 @@ function VirtualShop({ businessId, user }) {
       <p className="shop-description">
         {business.description || 'More about this business will be added soon.'}
       </p>
-      <ServicePeople businessId={business.id} category={business.category} isOwner={isOwner} />
+      <ServicePeople businessId={business.id} category={business.category} isOwner={isOwner}
+        shopName={business.name} canBook={business.status==='active' && Boolean(user)} />
       <div className="business-address"><span>{business.address}</span><BusinessMapLink business={business} /></div>
 
       {business.status !== 'pending' && <div className="shop-engagement-bar" aria-label="Shop interactions">

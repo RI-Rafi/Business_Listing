@@ -43,14 +43,27 @@ Run `npm run db:migrate` when updating an existing installation. Migration 014 a
 
 ## Service history and salary
 
-Run `npm run db:migrate` to apply the service history, salary and rating migrations through `026_public_work_history.sql`. The app calculates wages in BDT, records cash payments and supports free online simulations.
+Run `npm install` and `npm run db:migrate` from the root after pulling updates. Migration 027 adds booking controls, migration 028 expands identification and migration 029 adds advance service bookings. The app calculates wages in BDT, records cash payments and supports free online simulations.
 
 1. **Owner** — Open **Profile → Edit profile** on the business card. Set the service seat limit and click **Save settings**. Enter another registered account’s email, choose a free seat, enter the hourly rate and send the invitation.
-2. **Employee** — Accept the invitation in **Services** or through notifications. Use **Clock in at store** or **Selling products** to record work. Use **Clock out** for a break or when leaving, even if the browser will be closed. Availability alone is unpaid.
-3. **Bookings** — Accept a booking and press **Customer present** to start the timer. Press **Completed** or let it expire. The customer timer pauses any store or sales clock and that clock resumes at completion. Only one business can count a person's time at once.
+2. **Employee** — Accept the invitation in **Services** or through notifications. **Clock in at store** starts the shift and makes the employee available. **Clock out** ends the shift and prevents new bookings. Resolve any current booking or service first. Closing a browser leaves the shift running. Earlier sales shifts remain in the wage history.
+3. **Bookings** — Choose **Accept booking** or **Reject booking** in Services or the shop. After acceptance, press **Customer present** to start the timer. Press **Completed** or let the timer expire. The customer timer pauses the store clock, which resumes at completion. Only one business can count a person's time at once.
 4. **Profile → Service history** shows assignments, work hours and daily entries. Each assignment starts private. Turning on its public history adds a link at the shop showing completed service dates and durations, plus total experience. Pay, phone numbers, customer identities and precise shift times are excluded. Switch off sharing to disable the link. A downloaded PNG stays with whoever received it.
 5. **Share card** uses the device share sheet when available. **Download PNG** saves the same experience summary for upload to social media. Both work without publishing the history.
 6. **Owner → Profile → See employee records** shows each worker's hours and balance due this month. Choose a worker, use the month selector to review another month, and expand a date to see individual shifts and rates. While a shift is running the open page updates every 30 seconds. **Refresh** updates the figures immediately. Use **Edit rate** after clock-out to set a rate for future work.
+
+### Booking response times
+
+Set **Time to accept or reject bookings** when creating a business or under **Edit profile → Service availability settings**. Choose 30 seconds, 1 minute (default), or 2 minutes. Changes apply to future requests. The API checks the employee's store clock and the customer's wait time for immediate and scheduled reservations. A scheduled request only attempts to book at its configured time.
+
+An unanswered request expires without a penalty. Rejection releases the seat immediately and limits only that customer for that assignment for 2, 5, 10, 15, 20, 25 and then 30 minutes. Further rejections stay at 30 minutes. Acceptance clears that pair's history. Both decisions use the current `bookingId` so a delayed response cannot affect the next customer.
+
+### Advance service bookings
+
+1. In a virtual shop, choose **Book in advance** beside **Book service**. Pick today or either of the next two dates in Dhaka time. Enter a start time at least 30 minutes ahead. The form shows the expected finish and reserved times. Choose **Request booking**. The calendar check means the request was sent. Select it again to see the pending request in **My Services**.
+2. The service person can accept or reject in **My Services → Advance bookings**, even when off shift. One unanswered request per customer and assignment is allowed. It expires after 30 minutes without penalty. Rejection and acceptance follow the same cooldown rules as immediate bookings.
+3. Acceptance reserves the service duration across that person's shops. Both people see the appointment under **Reminders** and get in-app alerts on confirmation, 15 minutes before the appointment and at the start. Either person can cancel before service starts. The existing reminder worker runs with the API.
+4. At the scheduled time, the provider clocks in at the shop and selects **Customer present** on the appointment. The timer runs to the booked finish time. Starting it releases any earlier walk-in still waiting at that seat and notifies that customer. Running services cannot be interrupted. Unstarted appointments release the seat after 10 minutes or at the scheduled finish, whichever comes first.
 
 ### Finding members and rating completed services
 
@@ -130,10 +143,14 @@ The API uses one authorized Gmail mailbox for outgoing codes. Business owners en
    node server/scripts/authorize-gmail.js "C:\path\to\client_secret.json"
    ```
 
-4. Open the link printed in the terminal. Sign in as the sending mailbox and grant [Gmail send access](https://developers.google.com/workspace/gmail/api/auth/scopes). The helper listens on the local loopback address for five minutes. It saves `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` in the ignored `server/.env` file. Keep those credentials private. Restart the API after authorization.
-5. Use **Profile → Create Business → Verify Business**. Enter a Gmail address, request a code and confirm it. If Gmail authorization expires, repeat the helper and restart the API. The server never returns codes to the browser.
+4. Open the local link printed in the terminal on the same computer within 15 minutes. Sign in as the sending mailbox and grant [Gmail send access](https://developers.google.com/workspace/gmail/api/auth/scopes). The helper saves `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` in the ignored `server/.env` file. Keep those credentials private. Restart the API after authorization.
+5. Use **Profile → Create Business → Verify Business**. Enter a Gmail address, request a code and confirm it. The server never returns codes to the browser.
 
-The code expires in ten minutes, allows five attempts and can be resent after one minute. Email confirmation is valid for one hour to submit the application. Use localhost or HTTPS for the camera and live location. Provide a trade license photo, one to three shop photos and current device coordinates. Photos must be JPEG, PNG or WebP up to 8 MB each. The application retains the most recent submission per shop in PostgreSQL, including its photos and coordinates. A resubmission replaces the previous evidence. These fields are available only to the main admin through the review API. Device coordinates are provided by the browser and need manual review.
+If Google rejects the grant, run `node server/scripts/authorize-gmail.js` from the project root without a file argument to reuse the saved desktop client. Authorize the sender and restart the API. Google documents a [seven-day refresh token lifetime for external apps in Testing with Gmail permissions](https://developers.google.com/identity/protocols/oauth2#expiration). Check the project's publishing status if this recurs weekly.
+
+The code expires in ten minutes, allows five attempts and can be resent after one minute. Email confirmation is valid for one hour to submit the application. Use localhost or HTTPS for the camera and live location. Under **Identification**, choose any combination of NID card, TIN certificate, passport and trade license. Capture or upload one photo per selected type, at least one in total. Include one to three shop photos and current coordinates. Each image must be JPEG, PNG or WebP up to 8 MB. Only the main admin can read the submitted photos and coordinates through the review API.
+
+The admin advances through each document with the arrows. **Request more documents** sends a note and keeps the application private. The owner follows the notification and adds the requested photos. This preserves the original email proof, shop photos, location and any unchanged documents. The new submission ID prevents approval from an outdated review window.
 
 The main admin opens **Verification** to review the queue. Approval publishes the shop. Rejection keeps it private and sends the required explanation to the owner's notifications. On public shop pages the admin can also verify a legacy shop, inspect its latest submission or revoke its badge. Revocation leaves the shop listed. Suspension is a separate moderation action.
 

@@ -5,6 +5,7 @@ import useServiceAvailability, { acceptanceSeconds, isPendingBooking } from '../
 import { RateService } from '../components/ServiceRating.jsx';
 import { dayLabel, timeLabel } from '../workTime.js';
 import WorkControls from '../components/WorkControls.jsx';
+import AdvanceBookings from '../components/AdvanceBookings.jsx';
 
 function ReceivedServices() {
   const { people: services, load, loadError } = useServiceAvailability('/service-people/received', 30000);
@@ -46,7 +47,7 @@ export default function MyServicesPage() {
         <Link className="button button-small" to="/services/history">My service history</Link>
         <Link className="text-link" to="/listings">Profile</Link>
       </div>
-      <ReceivedServices />
+      <AdvanceBookings refreshWork={load} />
       <h2>My assignments</h2>
       {(error || loadError) && <p className="form-error" role="alert">{error || loadError}</p>}
       {assignments.length === 0 ? <p>No service assignments yet.</p> : (
@@ -56,7 +57,9 @@ export default function MyServicesPage() {
             const seconds = pending ? acceptanceSeconds(item, clock) : 0;
             const status = pending ? (seconds ? 'Awaiting acceptance' : 'Checking availability…')
               : item.status === 'booked' ? 'Booking accepted'
-              : item.status === 'pending' ? 'Invitation pending' : !item.accepted_at ? 'Invitation declined' : item.status;
+              : item.status === 'pending' ? 'Invitation pending' : !item.accepted_at ? 'Invitation declined'
+              : item.status === 'available' ? 'Available' : item.status === 'unavailable' ? 'Unavailable'
+              : item.status === 'busy' ? 'Busy' : 'On break';
             return (
               <article className="work-panel" key={item.id}>
                 <h2>{item.business_name}</h2>
@@ -73,6 +76,7 @@ export default function MyServicesPage() {
           })}
         </div>
       )}
+      <ReceivedServices />
     </section>
   );
 }

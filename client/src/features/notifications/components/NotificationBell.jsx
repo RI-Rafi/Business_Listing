@@ -44,7 +44,10 @@ export default function NotificationBell({ user, onFeatureChange }) {
     });
     socket.current = connection;
     connection.on('connect', refresh);
-    connection.on('inbox-changed', refresh);
+    connection.on('inbox-changed', () => {
+      refresh();
+      window.dispatchEvent(new Event('appointments-changed'));
+    });
     connection.on('verification-changed', () => window.dispatchEvent(new Event('verification-changed')));
     connection.io.on('reconnect', () => window.dispatchEvent(new Event('verification-changed')));
     if (onFeatureChange) {

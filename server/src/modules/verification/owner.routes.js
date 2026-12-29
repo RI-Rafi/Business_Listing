@@ -21,6 +21,8 @@ router.use('/:id', requireAuth, validate(z.object({ params: z.object({ id: z.gui
   res.set('Cache-Control', 'private, no-store');
   const { rows: [shop] } = await query(
     `SELECT b.id,b.name,b.status,b.is_verified,b.verification_pending,
+       CASE WHEN v.additional_requested AND b.status='pending' AND NOT b.verification_pending
+         THEN v.id END AS supplement_id,
        CASE WHEN c.verified_at > NOW()-INTERVAL '1 hour' THEN c.email END AS verified_email,
        CASE WHEN NOT b.is_verified AND NOT b.verification_pending THEN v.rejection_reason END AS rejection_reason
      FROM businesses b JOIN users u ON u.id=b.owner_id AND u.is_active
@@ -90,16 +92,34 @@ router.post('/:id/confirm', validate(z.object({ body: z.strictObject({
   res.json({ verified: true });
 });
 
+const identification = ['nid', 'tin', 'passport', 'license'];
+const documentFields = identification.map(name => ({ name, maxCount: 1 }));
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { files: 4, fileSize: 8 * 1024 * 1024, fields: 3, fieldSize: 100 },
-}).fields([{ name: 'license', maxCount: 1 }, { name: 'shop', maxCount: 3 }]);
+  limits: { files: 7, fileSize: 8 * 1024 * 1024, fields: 3, fieldSize: 100 },
+});
+const fullUpload = upload.fields([...documentFields, { name: 'shop', maxCount: 3 }]);
+const extraUpload = upload.fields(documentFields);
 
 function photos(req, res, next) {
-  if (!req.shop.verified_email) return res.status(403).json({ message: 'Verify your Gmail address first.' });
-  upload(req, res, error => {
-    if (error || !req.files?.license?.length || !req.files?.shop?.length) {
-      return res.status(400).json({ message: 'Provide a license and one to three shop photos, up to 8 MB each.' });
+  const supplement = req.params.submissionId;
+  if (supplement && supplement !== req.shop.supplement_id) return res.status(409).json({ message: 'This document request has changed. Refresh the page.' });
+  if (!supplement && !req.shop.verified_email) return res.status(403).json({ message: 'Verify your Gmail address first.' });
+  const receive = supplement ? extraUpload : fullUpload;
+  receive(req, res, async error => {
+    if (error || !identification.some(key => req.files?.[key]?.length) || (!supplement && !req.files?.shop?.length)) {
+      return res.status(400).json({ message: 'Provide at least one identification photo, one per type, up to 8 MB each.' +
+        (supplement ? '' : ' Include one to three shop photos.') });
+    }
+    try {
+      req.documents = {};
+      for (const key of identification) {
+        if (req.files[key]) req.documents[key] = await photo(req.files[key][0]);
+      }
+      req.shopPhotos = [];
+      for (const file of req.files.shop ?? []) req.shopPhotos.push(await photo(file));
+    } catch {
+      return res.status(400).json({ message: 'Use readable JPEG, PNG or WebP photos of up to 48 megapixels.' });
     }
     next();
   });
@@ -117,14 +137,7 @@ router.post('/:id/submit', photos, validate(z.object({ body: z.strictObject({
   latitude: coordinate(90), longitude: coordinate(180), accuracy: z.coerce.number().nonnegative().optional(),
 }) })), async (req, res) => {
   const { latitude, longitude, accuracy } = req.validated.body;
-  let license;
-  const shopPhotos = [];
-  try {
-    license = await photo(req.files.license[0]);
-    for (const file of req.files.shop) shopPhotos.push(await photo(file));
-  } catch {
-    return res.status(400).json({ message: 'Use readable JPEG, PNG or WebP photos of up to 48 megapixels.' });
-  }
+  const { license, nid, tin, passport } = req.documents;
   const { id } = req.shop;
   const admin = await withNotificationTransaction(async db => {
     const shop = await db.query(
@@ -139,9 +152,37 @@ router.post('/:id/submit', photos, validate(z.object({ body: z.strictObject({
     await db.query('DELETE FROM business_verifications WHERE business_id=$1', [id]);
     await db.query(
       `INSERT INTO business_verifications
-        (business_id,email,verified_at,license_photo,shop_photos,latitude,longitude,accuracy)
-       VALUES ($1,$2,$3,$4,$5::bytea[],$6,$7,$8)`,
-      [id, proof.email, proof.verified_at, license, shopPhotos, latitude, longitude, accuracy ?? null]);
+        (business_id,email,verified_at,license_photo,shop_photos,latitude,longitude,accuracy,nid_photo,tin_photo,passport_photo)
+       VALUES ($1,$2,$3,$4,$5::bytea[],$6,$7,$8,$9,$10,$11)`,
+      [id, proof.email, proof.verified_at, license, req.shopPhotos, latitude, longitude, accuracy ?? null, nid, tin, passport]);
+    const { rows } = await db.query("SELECT id FROM users WHERE email=$1 AND role='admin' AND is_active", [MAIN_ADMIN_EMAIL]);
+    return rows[0]?.id;
+  });
+  if (admin) verificationChanged(admin);
+  verificationChanged(req.user.sub);
+  res.status(201).json({ submitted: true });
+});
+
+// Only the owner of a returned application can add evidence to its existing
+// Gmail proof, shop photos and pin. A new submission ID invalidates old reviews.
+router.post('/:id/supplement/:submissionId', photos, async (req, res) => {
+  const { id } = req.shop;
+  const { license, nid, tin, passport } = req.documents;
+  const admin = await withNotificationTransaction(async db => {
+    const shop = await db.query(
+      `UPDATE businesses SET verification_pending=TRUE, updated_at=NOW()
+       WHERE id=$1 AND owner_id=$2 AND status='pending' AND NOT is_verified AND NOT verification_pending`,
+      [id, req.user.sub]);
+    const stale = () => Object.assign(new Error('This document request has changed. Refresh the page.'), { status: 409 });
+    if (!shop.rowCount) throw stale();
+    const saved = await db.query(
+      `UPDATE business_verifications SET id=gen_random_uuid(),submitted_at=NOW(),
+         license_photo=COALESCE($3,license_photo), nid_photo=COALESCE($4,nid_photo),
+         tin_photo=COALESCE($5,tin_photo), passport_photo=COALESCE($6,passport_photo),
+         additional_requested=FALSE,reviewed_by=NULL,reviewed_at=NULL,rejection_reason=NULL
+       WHERE business_id=$1 AND id=$2 AND additional_requested`,
+      [id, req.params.submissionId, license, nid, tin, passport]);
+    if (!saved.rowCount) throw stale();
     const { rows } = await db.query("SELECT id FROM users WHERE email=$1 AND role='admin' AND is_active", [MAIN_ADMIN_EMAIL]);
     return rows[0]?.id;
   });

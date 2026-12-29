@@ -80,7 +80,7 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   await db.query('BEGIN; SET LOCAL search_path=pg_temp');
   // Session validation reads this table even for users who never reset a password.
   await db.query('CREATE TEMP TABLE account_password_security (user_id uuid PRIMARY KEY, session_version integer DEFAULT 0)');
-  for (const table of ['businesses','business_service_people','service_person_work_sessions','users','notifications','user_activities']) {
+  for (const table of ['businesses','business_subscriptions','business_service_people','advance_service_bookings','service_booking_cooldowns','service_person_work_sessions','users','notifications','user_activities']) {
     // Let 020 install its named partial index just once. LIKE INCLUDING ALL
     // otherwise copies the live index under a new, generated name.
     if (table === 'business_service_people') {
@@ -156,6 +156,9 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   assert.equal((await api(owner, employees)).data.length, 0);
   await duty('store',409);
   await api(worker, me+'/accept','POST');
+  assert.equal((await api(customer,staff)).data[0].status,'unavailable');
+  await api(customer,me+'/book','POST',undefined,409);
+  await duty('selling',400);
   await api(owner, staff, 'POST', assignment,409);
   await api(worker, employees,'GET',undefined,404);
   await api(customer, employees,'GET',undefined,404);
@@ -170,16 +173,87 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
   const other = (await db.query(`INSERT INTO business_service_people(business_id,user_id,service_name,accepted_at,status)
     VALUES ($1,$2,'Clerk',NOW(),'available') RETURNING id`,[second,worker])).rows[0];
   await db.query('SAVEPOINT overlap');
-  await api(worker,'/service-people/'+other.id+'/duty','PATCH',{duty:'selling'},409);
+  await api(worker,'/service-people/'+other.id+'/duty','PATCH',{duty:'store'},409);
   await db.query('ROLLBACK TO SAVEPOINT overlap');
+  const booking = async () => (await api(worker,staff)).data[0].booking_id;
+  await t.test('scheduled reservations also respect clock-out and the current response time', async () => {
+    await db.query('SAVEPOINT scheduled');
+    try {
+      const { processNextBooking } = await import('../src/modules/subscriptions/booking-worker.js');
+      async function schedule() {
+        await db.query(`INSERT INTO business_subscriptions (business_id,customer_id,booking_at,booking_items)
+          VALUES ($1,$2,now(),$3) ON CONFLICT (business_id,customer_id)
+          DO UPDATE SET booking_at=now(),booking_items=EXCLUDED.booking_items`,
+          [shop,customer,JSON.stringify([{kind:'service',name:'Stylist',id,quantity:1}])]);
+        assert.equal(await processNextBooking(),true);
+      }
+      await duty(null);
+      await schedule();
+      assert.equal((await api(customer,staff)).data[0].status,'unavailable');
+      await duty('store');
+      await schedule();
+      assert.equal((await api(customer,staff)).data[0].status,'booked');
+      const notices = await db.query("SELECT message FROM notifications WHERE type='subscription_booking'");
+      assert.ok(notices.rows.some(row => row.message.includes('1 minute')));
+    } finally { await db.query('ROLLBACK TO SAVEPOINT scheduled'); }
+  });
+  await t.test('owner windows, provider decisions, stale requests and per-customer cooldowns', async () => {
+    await db.query('SAVEPOINT decisions');
+    try {
+      const config = seconds => ({ required: true, seatCount: 2, responseSeconds: seconds });
+      assert.equal((await api(customer,staff)).settings.responseSeconds,60);
+      assert.equal((await api(customer,staff)).data[0].status,'available');
+      await api(owner,staff+'/config','PUT',config(90),400);
+      await api(worker,staff+'/config','PUT',config(30),404);
+      const decide = (decision,bookingId,status=200) => api(worker,me+'/booking/'+decision,'POST',{bookingId},status);
+      for (const seconds of [30,120,60]) {
+        await api(owner,staff+'/config','PUT',config(seconds));
+        await api(customer,me+'/book','POST');
+        const {data:[p],serverTime}=await api(worker,staff);
+        assert.equal(p.customer_name,'Buyer');
+        assert.equal((await api(null,staff)).data[0].customer_name,null);
+        assert.ok(Math.abs(Date.parse(p.booking_expires_at)-serverTime-seconds*1000)<5000);
+        await duty(null,409);
+        await db.query("UPDATE business_service_people SET booking_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[id]);
+        await decide('reject',p.booking_id,410);
+        assert.equal((await api(customer,staff)).data[0].blocked_until,null);
+      }
+      for (const minutes of [2,5,10,15,20,25,30,30]) {
+        await api(customer,me+'/book','POST');
+        const current = await booking();
+        await api(customer,me+'/booking/reject','POST',{bookingId:current},410);
+        await decide('reject',current);
+        const {data:[person],serverTime}=await api(customer,staff);
+        assert.ok(Math.abs(Date.parse(person.blocked_until)-serverTime-minutes*60000)<5000);
+        assert.equal(person.status,'available');
+        assert.equal((await api(null,staff)).data[0].blocked_until,null);
+        await api(customer,me+'/book','POST',undefined,409);
+        if (minutes===2) {
+          await api(owner,me+'/book','POST');
+          await decide('reject',current,410);
+          await decide('accept',current,410);
+          await decide('reject',await booking());
+        }
+        await db.query('UPDATE service_booking_cooldowns SET blocked_until=NOW() WHERE customer_id=$1',[customer]);
+      }
+      await api(customer,me+'/book','POST');
+      const current=await booking();
+      await decide('accept',current);
+      await decide('reject',current,410);
+      assert.equal((await db.query('SELECT customer_id FROM service_booking_cooldowns')).rows[0].customer_id,owner);
+      assert.equal((await db.query('SELECT * FROM service_booking_cooldowns WHERE customer_id=$1',[customer])).rowCount,0);
+    } finally { await db.query('ROLLBACK TO SAVEPOINT decisions'); }
+  });
   await db.query("UPDATE business_service_people SET duty_started_at=clock_timestamp()-interval '10 minutes' WHERE id=$1",[id]);
-  await duty('selling');
+  await duty(null);
+  await api(customer,me+'/book','POST',undefined,409);
+  await duty('store');
   await api(customer,me+'/book','POST');
-  await api(worker,me+'/booking/accept','POST');
+  await api(worker,me+'/booking/accept','POST',{bookingId:await booking()});
   await api(worker,me+'/status','PATCH',{status:'present',minutes:10});
   const running = (await db.query('SELECT * FROM business_service_people WHERE id=$1',[id])).rows[0];
   assert.equal(running.duty_started_at,null);
-  assert.equal(running.duty_kind,'selling');
+  assert.equal(running.duty_kind,'store');
   const received = '/service-people/received';
   assert.deepEqual((await api(customer,received)).data, []);
   await duty(null,409);
@@ -239,8 +313,10 @@ test('service invitations, shifts, bookings, owner pay and public experience', {
     await db.query('SAVEPOINT second_rating');
     try {
       const seat = '/service-people/' + other.id;
+      await api(worker,seat+'/duty','PATCH',{duty:'store'});
       await api(owner,seat+'/book','POST');
-      await api(worker,seat+'/booking/accept','POST');
+      const bookingId=(await api(worker,'/service-people/mine')).data.find(row=>row.id===other.id).booking_id;
+      await api(worker,seat+'/booking/accept','POST',{bookingId});
       await api(worker,seat+'/status','PATCH',{status:'present',minutes:10});
       assert.deepEqual((await api(owner,received)).data,[]);
       await api(worker,seat+'/status','PATCH',{status:'available'});

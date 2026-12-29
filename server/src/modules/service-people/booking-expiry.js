@@ -12,7 +12,7 @@ export async function expirePendingBookings(db = pool, filter = 'TRUE', params =
     `WITH expired AS (
        UPDATE business_service_people
        SET status='available', customer_id=NULL, status_until=NULL,
-           booking_expires_at=NULL, booking_accepted_at=NULL
+           booking_expires_at=NULL, booking_accepted_at=NULL, booking_id=NULL
        WHERE ${pending} AND (booking_expires_at IS NULL OR booking_expires_at <= statement_timestamp())
          AND ${filter}
        RETURNING id, user_id
@@ -33,9 +33,9 @@ export function startBookingExpiryWorker(db = pool) {
   let timer;
   let stopped = false;
   async function schedule() {
-    let delay = 30000;
+    let delay = 15000;
     try {
-      // Check for new reservations well inside their two-minute window and
+      // Check for new reservations inside the shortest 30-second window and
       // wake at the nearest deadline. Use database time, including on restart.
       const { rows: [next] } = await db.query(
         `SELECT CEIL(EXTRACT(EPOCH FROM (MIN(COALESCE(booking_expires_at, statement_timestamp()))

@@ -34,10 +34,12 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
     query: (sql, params) => db.query(boundaries[sql] ?? sql, params), release() {},
   }));
   let otp;
+  let expiredGrant = true;
   const http = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url === 'https://oauth2.googleapis.com/token') {
       assert.equal(options.body.get('refresh_token'), 'test-refresh');
+      if (expiredGrant) return Response.json({ error: 'invalid_grant' }, { status: 400 });
       return Response.json({ access_token: 'test-access' });
     }
     assert.equal(url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
@@ -106,6 +108,10 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
   await api(other, verify + '/otp', 'POST', { email }, 404);
   await api(owner, verify + '/otp', 'POST', { email: 'owner@example.com' }, 400);
   await api(owner, verify + '/submit', 'POST', {}, 403);
+  const failed = await api(owner, verify + '/otp', 'POST', {email:'expired@gmail.com'}, 503);
+  assert.match(failed.message, /renewed/);
+  assert.equal((await db.query('SELECT * FROM business_verification_codes')).rowCount,0);
+  expiredGrant = false;
   const photo = new Blob([await sharp({ create: { width: 4, height: 4, channels: 3, background: 'red' } }).png().toBuffer()], { type: 'image/png' });
   const evidence = new FormData();
   evidence.append('license', photo, 'license.png');
@@ -113,7 +119,7 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
   evidence.append('latitude', '22.801');
   evidence.append('longitude', '89.555');
   evidence.append('accuracy', '14');
-  async function submit() {
+  async function submit(document = 'license') {
     const sent = await api(owner, verify + '/otp', 'POST', { email });
     assert.deepEqual(sent, { sent: true });
     await api(owner, verify + '/otp', 'POST', { email }, 429);
@@ -122,6 +128,12 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
     await api(owner, verify + '/confirm', 'POST', { email, code: otp }, 400);
     assert.equal((await api(owner, verify)).shop.verified_email, email);
     await api(owner, verify + '/submit', 'POST', new FormData(), 400);
+    evidence.delete('license');
+    await api(owner, verify + '/submit', 'POST', evidence, 400);
+    evidence.set(document, photo, 'identification.png');
+    evidence.append(document, photo, 'duplicate.png');
+    await api(owner, verify + '/submit', 'POST', evidence, 400);
+    evidence.set(document, photo, 'identification.png');
     await api(owner, verify + '/submit', 'POST', evidence, 201);
     await api(owner, verify + '/submit', 'POST', evidence, 409);
     assert.equal((await api(owner, '/businesses/mine')).data[0].verification_pending, true);
@@ -131,7 +143,8 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
     const { shop: details } = await api(admin, review);
     assert.equal(details.email, email);
     assert.equal(details.longitude, 89.555);
-    assert.match(details.license_photo, /^data:image\/jpeg;base64,\/9j/);
+    assert.match(details[document + '_photo'], /^data:image\/jpeg;base64,\/9j/);
+    if (document !== 'license') assert.equal(details.license_photo, null);
     assert.match(details.shop_photos[0], /^data:image\/jpeg;base64,\/9j/);
     return details.submission_id;
   }
@@ -150,7 +163,29 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
   for (let i = 0; i < 5; i++) await api(owner, verify + '/confirm', 'POST', { email, code: '000000' }, 400);
   await api(owner, verify + '/confirm', 'POST', { email, code: otp }, 400);
   await db.query("UPDATE business_verification_codes SET sent_at=NOW()-INTERVAL '2 minutes'");
-  const second = await submit();
+  const returned = await submit('nid');
+  await api(admin,review,'PATCH',{action:'request',submissionId:returned},400);
+  await api(admin,review,'PATCH',{action:'request',submissionId:returned,reason:'Add passport and TIN.'});
+  const request = (await api(owner,verify)).shop;
+  assert.equal(request.supplement_id,returned);
+  assert.equal(request.nid_photo,undefined);
+  assert.equal((await api(admin,queue + '/count')).count,0);
+  const extra = new FormData();
+  for (const key of ['passport','tin','license']) extra.append(key,photo,key+'.png');
+  const supplement = verify + '/supplement/' + returned;
+  await api(other,supplement,'POST',extra,404);
+  await api(owner,verify + '/supplement/' + first,'POST',extra,409);
+  await api(owner,supplement,'POST',new FormData(),400);
+  await api(owner,supplement,'POST',extra,201);
+  await api(owner,supplement,'POST',extra,409);
+  const revised = (await api(admin,review)).shop;
+  const second = revised.submission_id;
+  assert.notEqual(second,returned);
+  assert.equal(revised.email,email);
+  for (const key of ['nid','tin','passport','license']) assert.match(revised[key+'_photo'],/^data:image\/jpeg;base64,/);
+  assert.equal(revised.shop_photos.length,1);
+  assert.equal((await api(admin,queue + '/count')).count,1);
+  await api(admin, review, 'PATCH', { action: 'verify', submissionId: returned }, 409);
   await api(admin, review, 'PATCH', { action: 'verify', submissionId: first }, 409);
   await api(admin, review, 'PATCH', { action: 'verify', submissionId: second });
   assert.equal((await api(null, shop)).business.is_verified, true);
@@ -170,7 +205,8 @@ test('private shop, Gmail challenge, evidence, admin review and publication', {
   await api(admin, review, 'PATCH', { action: 'verify' });
   assert.equal((await api(other, '/businesses')).data[0].is_verified, true);
   const messages = (await db.query('SELECT * FROM notifications')).rows;
-  assert.equal(messages.length, 4);
+  assert.equal(messages.length, 5);
+  assert.ok(messages.some(n => n.message.includes('Add passport and TIN.')));
   assert.ok(messages.every(n => n.user_id === owner && n.type === 'business_verification'));
   assert.ok(messages.some(n => n.message.includes('Show the entire license.')));
 });

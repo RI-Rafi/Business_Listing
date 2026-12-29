@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest } from '../../../api/http.js';
+import AdvanceBookings from '../../services/components/AdvanceBookings.jsx';
 
 const FREQUENCY_OPTIONS = [
   { value: 'daily', label: 'Every day' },
@@ -201,7 +202,7 @@ export default function RemindersPage() {
       <div className="reminders-header">
         <div>
           <p className="eyebrow">Scheduled Alerts</p>
-          <h1>Recurring Reminders</h1>
+          <h1>Reminders</h1>
           <p>
             Set repeating alerts for groceries, essentials, or services. Notifications arrive in your bell
             inbox with live price, stock, and deal updates.
@@ -216,6 +217,7 @@ export default function RemindersPage() {
       {error && <p className="form-error page-message" role="alert">{error}</p>}
       {notice && <p className="form-success page-message" role="status">{notice}</p>}
 
+      <AdvanceBookings reminders />
       <div className="reminders-layout">
         <form className="listing-form reminder-create-card" onSubmit={handleCreate}>
           <h2>New reminder</h2>

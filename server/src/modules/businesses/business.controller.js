@@ -102,6 +102,8 @@ export async function createBusiness(request, response, next) {
     if (!validLocation(request.body.location)) return response.status(400).json({ message: 'Choose a valid map location.' });
     if (!validBusinessThumbnail(request.body.thumbnail)) return response.status(400).json({ message: 'Choose a valid directory thumbnail.' });
     const serviceRequired = Boolean(request.body.servicePersonRequired);
+    const { responseSeconds = 60 } = request.body;
+    if (![30,60,120].includes(responseSeconds)) return response.status(400).json({ message: 'Choose 30 seconds, 1 minute or 2 minutes for booking responses.' });
     const seatCount = Math.max(0, Math.min(100, Number(request.body.seatCount) || 0));
     if (serviceRequired && seatCount < 1) return response.status(400).json({ message: 'Set at least one service person seat.' });
     const normalizedWebsite = normalizeWebsiteUrl(websiteUrl);
@@ -112,10 +114,10 @@ export async function createBusiness(request, response, next) {
     const slug = `${slugBase}-${randomUUID().slice(0, 8)}`;
     const geo = String(city).toLowerCase() === 'dhaka' ? await geocodeDhaka(address) : null;
     const result = await query(
-      `INSERT INTO businesses AS b (owner_id, name, slug, category, description, city, address, logo_url, website_url, area, latitude, longitude, status, service_person_required, service_seat_count, cover_image_url, logo_preview)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', $13, $14, $15, $16)
+      `INSERT INTO businesses AS b (owner_id, name, slug, category, description, city, address, logo_url, website_url, area, latitude, longitude, status, service_person_required, service_seat_count, cover_image_url, logo_preview, booking_response_seconds)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', $13, $14, $15, $16, $17)
        RETURNING id, name, description, category, city, address, latitude, longitude, ${shopImagesSql}, website_url, status, is_verified, verification_pending`,
-      [request.user.sub, name.trim(), slug, category.trim(), String(description).slice(0, 2000), String(city).slice(0, 100), address.trim(), photo || null, normalizedWebsite.url, geo?.area ?? null, request.body.location.lat, request.body.location.lng, serviceRequired, seatCount, request.body.thumbnail ?? null, await makeLogoPreview(photo)],
+      [request.user.sub, name.trim(), slug, category.trim(), String(description).slice(0, 2000), String(city).slice(0, 100), address.trim(), photo || null, normalizedWebsite.url, geo?.area ?? null, request.body.location.lat, request.body.location.lng, serviceRequired, seatCount, request.body.thumbnail ?? null, await makeLogoPreview(photo), responseSeconds],
     );
     response.status(201).json({ business: result.rows[0] });
   } catch (error) { next(error); }

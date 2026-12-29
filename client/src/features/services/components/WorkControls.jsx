@@ -19,7 +19,7 @@ export default function WorkControls({ person, clock, reload }) {
     setError('');
     try {
       await apiRequest(`/service-people/${person.id}/${action}`, {
-        method: body ? 'PATCH' : 'POST', body: JSON.stringify(body),
+        method: action.startsWith('booking/') ? 'POST' : 'PATCH', body: JSON.stringify(body),
       });
     } catch (err) { setError(err.message); }
     finally { await reload(); setBusy(false); }
@@ -30,10 +30,16 @@ export default function WorkControls({ person, clock, reload }) {
 
   return <div className="work-duty">
     {error && <p className="form-error" role="alert">{error}</p>}
+    {(booked || serving) && person.customer_name && <strong>Customer · {person.customer_name}</strong>}
     {booked && <div className="work-actions">
       {person.booking_accepted_at
         ? <button className="button button-small" disabled={busy} onClick={() => act('status', { status: 'present', minutes })}>Customer present</button>
-        : <button className="button button-small" disabled={busy} onClick={() => act('booking/accept')}>Accept booking</button>}
+        : Date.parse(person.booking_expires_at) > clock && <>
+          <button className="button button-small" disabled={busy}
+            onClick={() => act('booking/accept', { bookingId: person.booking_id })}>Accept booking</button>
+          <button className="category-tab reject-booking" disabled={busy}
+            onClick={() => act('booking/reject', { bookingId: person.booking_id })}>Reject booking</button>
+        </>}
     </div>}
     {serving ? <>
       <div className="service-timer">
@@ -46,18 +52,18 @@ export default function WorkControls({ person, clock, reload }) {
         <button className="category-tab" disabled={busy || minutes < 1 || minutes > 480} onClick={() => updateTimer(Number(minutes) * 60)}>Set timer</button>
         <button className="category-tab" disabled={busy} onClick={() => updateTimer(0)}>Completed</button>
       </div>
-      {duty && <small>Your {duty === 'store' ? 'store' : 'sales'} clock resumes when this service ends.</small>}
-    </> : person.status === 'available' || booked ? <>
-      <strong>{duty ? (duty === 'store' ? 'At the store' : 'Selling products') + ' since ' + timeLabel(person.duty_started_at) : 'Off the clock'}</strong>
+      {duty && <small>Your shift resumes when this service ends.</small>}
+    </> : <>
+      <strong>{duty ? 'Clocked in since ' + timeLabel(person.duty_started_at) : 'Off the clock'}</strong>
       <div className="work-actions">
-        <button className="category-tab" aria-pressed={duty === 'store'} disabled={busy || duty === 'store'}
-          onClick={() => act('duty', { duty: 'store' })}>{duty ? 'At the store' : 'Clock in at store'}</button>
-        <button className="category-tab" aria-pressed={duty === 'selling'} disabled={busy || duty === 'selling'}
-          onClick={() => act('duty', { duty: 'selling' })}>Selling products</button>
-        {duty && <button className="button button-small" disabled={busy} onClick={() => act('duty', { duty: null })}>Clock out</button>}
+        {person.status === 'break' ? <button className="category-tab" disabled={busy}
+          onClick={() => act('status', { status: 'available' })}>End break</button>
+          : duty !== 'store' && <button className="category-tab" disabled={busy}
+            onClick={() => act('duty', { duty: 'store' })}>Clock in at store</button>}
+        {duty && <button className="button button-small" disabled={busy || booked} onClick={() => act('duty', { duty: null })}>Clock out</button>}
       </div>
-      <small>Use one activity at a time. Clock out for breaks or when you leave. The clock keeps running after you close this page.</small>
-    </> : <button className="category-tab" disabled={busy} onClick={() => act('status', {status: 'available'})}>Mark available</button>}
+      <small>{booked ? 'Resolve this booking before clocking out.' : 'Clock in to receive bookings. Clock out when you leave or take a break.'}</small>
+    </>}
     <div className="work-actions"><Link className="text-link" to="/services/history">View my service history →</Link></div>
   </div>;
 }

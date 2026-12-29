@@ -16,7 +16,7 @@ export default function NotificationItem({ notification, act, onClose }) {
         </div>
         {businessName && <span className="notification-business">{businessName}</span>}
         <div className="notification-rich rich-text" dangerouslySetInnerHTML={{ __html: notification.message }} />
-        {notification.data?.startsAt && <small>Starts {new Date(notification.data.startsAt).toLocaleString()}</small>}
+        {notification.data?.startsAt && notification.type !== 'advance_booking' && <small>Starts {new Date(notification.data.startsAt).toLocaleString()}</small>}
         {paymentNotice && <small>{paidAt
           ? <PaymentTime at={paidAt} test={testPayment} />
           : <PaymentTime at={notification.created_at} label="Notified" />}</small>}
@@ -24,6 +24,8 @@ export default function NotificationItem({ notification, act, onClose }) {
       </div>
       <div className="notification-footer">
         <div className="notification-links">
+          {notification.type === 'advance_booking' &&
+            <Link onClick={onClose} to="/services#appointments">View advance bookings</Link>}
           {notification.type === 'shop_order' && (
             <Link onClick={onClose} to={notification.data?.businessId
               ? `/payments?view=business&businessId=${notification.data.businessId}`
@@ -44,6 +46,8 @@ export default function NotificationItem({ notification, act, onClose }) {
           {!notification.response && ['item_request', 'feature_request', 'service_person_invitation'].includes(notification.type) &&
             <Link to={`/requests/${notification.id}`} onClick={onClose}>Review request</Link>}
           {notification.type === 'service_booking' && notification.data?.businessId && <Link onClick={onClose} to={`/services?businessId=${notification.data.businessId}`}>Open service page</Link>}
+          {notification.type === 'service_booking_rejected' && notification.data?.businessId &&
+            <Link onClick={onClose} to={`/businesses/${notification.data.businessId}#service-people`}>View available staff</Link>}
           {notification.type === 'reminder' && notification.data?.businessId && (
             <Link onClick={onClose} to={`/businesses/${notification.data.businessId}`}>Open shop</Link>
           )}

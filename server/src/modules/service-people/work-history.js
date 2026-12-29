@@ -15,16 +15,17 @@ export async function changeDuty(req, res) {
   const { duty } = req.validated.body;
   await finishExpired('user_id', req.user.sub);
   const result = await query(
-    `UPDATE business_service_people sp SET duty_kind=$1
+    `UPDATE business_service_people sp SET duty_kind=$1,
+       status=CASE WHEN sp.status='absent' THEN 'available' ELSE sp.status END
       FROM businesses b
       WHERE sp.id=$2 AND sp.user_id=$3 AND sp.accepted_at IS NOT NULL
-        AND sp.status IN ('available','booked') AND b.id=sp.business_id
+        AND (sp.status IN ('available','absent') OR (sp.status='booked' AND $1='store')) AND b.id=sp.business_id
         AND (b.status='active' OR $1::text IS NULL)
         AND sp.duty_kind IS DISTINCT FROM $1
       RETURNING sp.duty_kind, sp.duty_started_at`,
     [duty, req.params.id, req.user.sub],
   );
-  if (!result.rowCount) return res.status(409).json({ message: 'Check your assignment and current work status.' });
+  if (!result.rowCount) return res.status(409).json({ message: 'Check your shift. Resolve any booking and finish service before clocking out.' });
   res.json(result.rows[0]);
 }
 

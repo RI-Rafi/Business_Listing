@@ -29,9 +29,10 @@ export default function VerificationQueue() {
         <span><small>{new Date(item.submitted_at).toLocaleString()}</small><b>Review →</b></span>
       </button>
     ))}
-    {selected && <ReviewDialog businessId={selected} onClose={() => setSelected(null)} onDecision={business => {
+    {selected && <ReviewDialog businessId={selected} onClose={() => setSelected(null)} onDecision={(business, action) => {
       setQueue(items => items.filter(item => item.id !== business.id));
-      setNotice(business.is_verified ? 'Business verified and published. Owner notified.' : 'Request rejected. Feedback sent to the owner.');
+      setNotice(business.is_verified ? 'Business verified and published. Owner notified.'
+        : action === 'request' ? 'Additional documents requested. Owner notified.' : 'Request rejected. Feedback sent to the owner.');
     }} />}
   </section>;
 }

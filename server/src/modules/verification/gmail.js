@@ -18,8 +18,13 @@ async function sendCode(email, code, purpose) {
       method: 'POST', signal: AbortSignal.timeout(10000),
       body: new URLSearchParams({ client_id, client_secret, refresh_token, grant_type: 'refresh_token' }),
     });
+    const { access_token, error, scope } = await token.json();
+    if (['invalid_grant','invalid_client','unauthorized_client'].includes(error) ||
+        (scope && !scope.split(' ').includes('https://www.googleapis.com/auth/gmail.send'))) {
+      console.error('Gmail sender authorization failed. Run node server/scripts/authorize-gmail.js from the project root, then restart the API.');
+      throw Object.assign(new Error('Gmail sending authorization needs to be renewed by the administrator. Please try again after reconnection.'), { status: 503 });
+    }
     if (!token.ok) throw new Error();
-    const { access_token } = await token.json();
     if (!access_token) throw new Error();
     const mail = [
       `To: ${email}`, `Subject: Your Local Listing ${purpose} code`,
@@ -32,8 +37,12 @@ async function sendCode(email, code, purpose) {
       headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ raw: Buffer.from(mail).toString('base64url') }),
     });
-    if (!result.ok) throw new Error();
-  } catch {
+    if (!result.ok) {
+      console.error('Gmail delivery failed with HTTP', result.status);
+      throw new Error();
+    }
+  } catch (err) {
+    if (err.status === 503) throw err;
     throw Object.assign(new Error('Gmail could not send the code. Try again or ask the administrator to check Gmail authorization.'), { status: 502 });
   }
 }

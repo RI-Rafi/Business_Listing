@@ -2,7 +2,28 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiRequest } from '../../api/http.js';
 import PhotoField from './PhotoField.jsx';
+import { identification } from './identification.js';
 import VerificationStatus, { useVerificationUpdates } from './VerificationStatus.jsx';
+
+function IdentificationFields({ documents, onChange, supplement }) {
+  return <div className="verification-card">
+    <h2>{supplement ? 'Additional identification' : '2. Identification'}</h2>
+    <p>Choose one or more documents. Include the entire document with legible text. Use JPEG, PNG or WebP, up to 8 MB per photo.</p>
+    {Object.entries(identification).map(([key, label]) => {
+      const selected = key in documents;
+      return <div className="identification-choice" key={key}>
+        <label><input type="checkbox" checked={selected} onChange={() => {
+          const next = { ...documents };
+          if (selected) delete next[key];
+          else next[key] = [];
+          onChange(next);
+        }} />{label}</label>
+        {selected && <PhotoField label={label} files={documents[key]} limit={1}
+          onChange={files => onChange({ ...documents, [key]: files })} />}
+      </div>;
+    })}
+  </div>;
+}
 
 export default function VerificationPage({ user }) {
   const { businessId } = useParams();
@@ -13,7 +34,7 @@ export default function VerificationPage({ user }) {
   const [email, setEmail] = useState(/@gmail\.com$/i.test(user.email) ? user.email : '');
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
-  const [license, setLicense] = useState([]);
+  const [documents, setDocuments] = useState({});
   const [photos, setPhotos] = useState([]);
   const [location, setLocation] = useState(null);
   const [busy, setBusy] = useState('');
@@ -61,12 +82,15 @@ export default function VerificationPage({ user }) {
   function submit() {
     run('Submitting evidence…', async () => {
       const body = new FormData();
-      body.append('license', license[0]);
-      photos.forEach(file => body.append('shop', file));
-      for (const [key, value] of Object.entries(location)) body.append(key, value);
-      await apiRequest(path + '/submit', { method: 'POST', body });
+      for (const [key, files] of Object.entries(documents)) body.append(key, files[0]);
+      if (!shop.supplement_id) {
+        photos.forEach(file => body.append('shop', file));
+        for (const [key, value] of Object.entries(location)) body.append(key, value);
+      }
+      const endpoint = shop.supplement_id ? '/supplement/' + shop.supplement_id : '/submit';
+      await apiRequest(path + endpoint, { method: 'POST', body });
       setShop(current => ({ ...current, status: 'pending', verification_pending: true }));
-      setLicense([]);
+      setDocuments({});
       setPhotos([]);
       setLocation(null);
       window.scrollTo(0, 0);
@@ -74,7 +98,8 @@ export default function VerificationPage({ user }) {
   }
 
   if (!shop) return <section className="page-section"><p>{error || 'Loading verification…'}</p><Link to="/listings">Back to profile</Link></section>;
-  const step = !shop.verified_email ? 1 : !license.length ? 2 : !photos.length ? 3 : 4;
+  const ready = Object.keys(documents).length > 0 && Object.values(documents).every(files => files.length === 1);
+  const step = !shop.verified_email ? 1 : !ready ? 2 : !photos.length ? 3 : 4;
   return <section className="verification-page">
     <Link className="text-link" to="/listings">← Back to profile</Link>
     <p className="eyebrow">Business verification</p>
@@ -87,11 +112,20 @@ export default function VerificationPage({ user }) {
         <p>{shop.is_verified ? 'Your virtual shop is listed in Businesses.' : 'Your shop is private during review. Check your notifications for the decision.'}</p>
         <Link className="button button-small" to={`/businesses/${businessId}`}>View virtual shop</Link>
       </div>
-    ) : <>
+    ) : shop.supplement_id ? <>
+      <div className="verification-card correction"><strong>More identification requested</strong><p>{shop.rejection_reason}</p></div>
+      <p>Your Gmail verification, existing identification, shop photos and location are saved. Only add the requested documents. Uploading the same type replaces its previous photo.</p>
+      <fieldset className="verification-form" disabled={Boolean(busy)}>
+        <IdentificationFields documents={documents} onChange={setDocuments} supplement />
+        <button className="button" disabled={!ready} onClick={submit}>Send for approval</button>
+      </fieldset>
+      {busy && <p role="status">{busy}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </> : <>
       <p>{shop.status === 'active' ? 'Submitting will hide this shop from Businesses until approval.' : 'Your shop is saved in your profile and stays private until approval.'} Only the administrator can review your submitted evidence.</p>
       {shop.rejection_reason && <div className="verification-card correction"><strong>Additional information needed</strong><p>{shop.rejection_reason}</p></div>}
       <div className="verification-progress" aria-label={`Step ${step} of 4`}>
-        {['Gmail', 'License', 'Shop', 'Location'].map((label, i) => <span key={label} className={step > i ? 'reached' : ''}>{i + 1}. {label}</span>)}
+        {['Gmail', 'Identification', 'Shop', 'Location'].map((label, i) => <span key={label} className={step > i ? 'reached' : ''}>{i + 1}. {label}</span>)}
       </div>
       <fieldset disabled={Boolean(busy)} className="verification-form">
         <div className="verification-card">
@@ -113,10 +147,7 @@ export default function VerificationPage({ user }) {
             </div>
           </form>}
         </div>
-        {step >= 2 && <div className="verification-card"><h2>2. Trade license</h2>
-          <p>Include the entire document with legible text. Use JPEG, PNG or WebP, up to 8 MB per photo.</p>
-          <PhotoField label="Trade license" files={license} onChange={setLicense} limit={1} />
-        </div>}
+        {step >= 2 && <IdentificationFields documents={documents} onChange={setDocuments} />}
         {step >= 3 && <div className="verification-card"><h2>3. Shop photos</h2>
           <p>Include one to three photos showing your shop and its sign.</p>
           <PhotoField label="Shop photos" files={photos} onChange={setPhotos} limit={3} />

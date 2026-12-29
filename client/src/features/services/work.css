@@ -177,3 +177,6 @@
   .work-entry { flex-wrap: wrap; }
   .work-salary input { display: block; margin: .35rem 0 0; }
 }
+.service-person.service-unavailable { background: #f1f3f6; border-color: #ccd3df; color: #455367; }
+.work-actions .reject-booking { border-color: #cf8190; color: #a22239; background: white; }
+.service-person-config select { width: 100%; padding: .65rem; border: 1px solid var(--line); border-radius: .6rem; font: inherit; }

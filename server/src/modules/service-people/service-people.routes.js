@@ -4,7 +4,7 @@ import { requireAuth, optionalAuth } from '../../middleware/auth.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
 import { rateService, receivedServices } from './service-ratings.js';
 import { changeDuty, employeeRecords, myHistory, publicExperience, setFormerVisibility, setVisibility } from './work-history.js';
-import { getServicePeople, configureServicePeople, assignServicePerson, acceptServicePerson, acceptServiceBooking, bookServicePerson, updateServicePersonStatus, listMyServicePeople, removeServicePerson, getServicePersonStatistics, updateServicePersonWage } from './service-people.controller.js';
+import { getServicePeople, configureServicePeople, assignServicePerson, acceptServicePerson, respondToBooking, bookServicePerson, updateServicePersonStatus, listMyServicePeople, removeServicePerson, getServicePersonStatistics, updateServicePersonWage } from './service-people.controller.js';
 
 const router = Router();
 const person = z.object({ id: z.guid() });
@@ -21,7 +21,7 @@ router.patch('/service-people/:id/visibility', requireAuth, validate(z.object({
   params: person, body: z.object({ visible: z.boolean() }),
 })), setVisibility);
 router.patch('/service-people/:id/duty', requireAuth, validate(z.object({
-  params: person, body: z.object({ duty: z.enum(['store', 'selling']).nullable() }),
+  params: person, body: z.object({ duty: z.literal('store').nullable() }),
 })), changeDuty);
 router.get('/businesses/:businessId/employees', requireAuth, validate(z.object({
   params: z.object({ businessId: z.guid() }),
@@ -34,7 +34,10 @@ router.delete('/businesses/:businessId/service-people/:id', requireAuth, removeS
 router.get('/businesses/:businessId/service-people/:id/statistics', requireAuth, getServicePersonStatistics);
 router.patch('/businesses/:businessId/service-people/:id/wage', requireAuth, updateServicePersonWage);
 router.post('/service-people/:id/accept', requireAuth, acceptServicePerson);
-router.post('/service-people/:id/booking/accept', requireAuth, acceptServiceBooking);
+router.post('/service-people/:id/booking/:decision', requireAuth, validate(z.object({
+  params: person.extend({ decision: z.enum(['accept','reject']) }),
+  body: z.object({ bookingId: z.guid() }),
+})), respondToBooking);
 router.post('/service-people/:id/book', requireAuth, bookServicePerson);
 router.patch('/service-people/:id/status', requireAuth, updateServicePersonStatus);
 router.use((error, req, res, next) => {

@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../../api/http.js';
 import { SalaryStatus } from '../components/SalaryPayments.jsx';
 import WorkMonths, { taka } from '../components/WorkMonths.jsx';
 import { dayLabel, elapsed, timeLabel } from '../workTime.js';
-import ExperienceCard from '../components/ExperienceCard.jsx';
 import HourlyRateInput from '../components/HourlyRateInput.jsx';
+
+// The QR generator is only needed for personal and public experience cards.
+const ExperienceCard = lazy(() => import('../components/ExperienceCard.jsx'));
 
 function CurrentWork({ person }) {
   if (!person.id) return <p>Former assignment</p>;
   const booking = person.status === 'booked' && person.booking_accepted_at;
   const task = person.status === 'busy' ? 'Serving a customer'
-    : person.duty_kind === 'selling' ? 'Selling products' : person.duty_kind ? 'At the store' : 'Off the clock';
+    : person.status === 'booked' ? 'Booked' : person.duty_kind === 'store' ? 'Available · At the store' : 'Unavailable · Off the clock';
   return <p>{task} · {person.jobs} completed services · {elapsed(person.seconds)} worked
     {booking && <small>Booking accepted {dayLabel(booking)} at {timeLabel(booking)} · Waiting for customer</small>}
     {(person.status === 'busy' || person.duty_kind) &&
@@ -80,7 +82,7 @@ function Salary({ person, onSaved }) {
       <div><h2>{person.name}</h2><small>{person.role} · {person.email}</small></div>
       <span className={active ? 'work-badge' : 'salary-off'}>
         {!person.id ? 'Former employee' : person.status === 'busy' ? 'Serving a customer'
-          : person.duty_kind === 'selling' ? 'Selling products' : active ? 'At the store' : 'Off the clock'}
+          : person.status === 'booked' ? 'Booked' : person.duty_kind === 'store' ? 'Available · At the store' : 'Unavailable'}
       </span>
     </header>
     {person.id && <div className="salary-rate">
@@ -104,7 +106,7 @@ function Salary({ person, onSaved }) {
 function Employees({ result, businessId, refresh }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get('person');
-  const person = !selected && result.data.length === 1 ? result.data[0]
+  const person = !selected ? result.data[0]
     : result.data.find(item => item.user_id === selected || (item.id && item.id === selected));
   return <>
     <p className="eyebrow">{result.business}</p>
@@ -150,19 +152,18 @@ export default function ServiceHistoryPage() {
   }
 
   // Pick up new shifts even if nobody was clocked in when the owner opened the page.
-  const hasStaff = Boolean(businessId && result?.data.length);
   useEffect(() => {
     if (!businessId) return;
     function update() {
       if (!document.hidden && !document.querySelector('.salary-dialog[open]')) setRevision(r => r + 1);
     }
-    const timer = hasStaff && setInterval(update, 30000);
+    const timer = setInterval(update, 30000);
     document.addEventListener('visibilitychange', update);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [businessId, hasStaff]);
+  }, [businessId]);
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -192,7 +193,7 @@ export default function ServiceHistoryPage() {
     </div>
     {businessId ? <Employees result={result} businessId={businessId} refresh={() => setRevision(value => value + 1)} /> : <>
       <h1>My service history</h1>
-      {result.data.length > 0 && <p>Sharing a history lets people find you by business and work date, including finished store and sales shifts.</p>}
+      {result.data.length > 0 && <p>Sharing a history lets people find you by business and work date, including completed shifts.</p>}
       {!result.data.length && <div className="work-panel">
         <h2>No accepted assignments yet</h2>
         <p>Once you accept an invitation in My Services, your work and experience card will appear here.</p>

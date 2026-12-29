@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiRequest } from '../../../api/http.js';
 import HourlyRateInput from './HourlyRateInput.jsx';
+import BookingWindow from './BookingWindow.jsx';
 
 export default function StaffInvitation({ businessId, category, ownerEmail, people, current, reload }) {
   const path = `/businesses/${businessId}/service-people`;
@@ -13,7 +14,8 @@ export default function StaffInvitation({ businessId, category, ownerEmail, peop
     email: '', seatNumber: null, serviceDurationMinutes: 20, hourlyWage: 0,
   });
   const settings = draft || current;
-  const changed = settings.seatCount === '' || Number(settings.seatCount) !== current.seatCount || settings.required !== current.required;
+  const changed = settings.seatCount === '' || Number(settings.seatCount) !== current.seatCount ||
+    settings.required !== current.required || settings.responseSeconds !== current.responseSeconds;
   const email = form.email.trim().toLowerCase();
   const self = email && email === ownerEmail?.trim().toLowerCase();
   const highestSeat = Math.max(0, ...people.map(person => Number(person.seat_number)));
@@ -47,7 +49,7 @@ export default function StaffInvitation({ businessId, category, ownerEmail, peop
       await apiRequest(path + '/config', { method: 'PUT', body: JSON.stringify({ ...settings, seatCount: Number(settings.seatCount) }) });
       await reload();
       setDraft(null);
-      setSettingsMessage({ text: 'Seat settings saved.' });
+      setSettingsMessage({ text: 'Availability settings saved. The response time applies to new bookings.' });
     } catch (err) { setSettingsMessage({ error: true, text: err.message }); }
     finally { setPending(''); }
   }
@@ -77,6 +79,8 @@ export default function StaffInvitation({ businessId, category, ownerEmail, peop
         <input type="number" required min={Math.max(highestSeat, settings.required ? 1 : 0)} max="100"
           value={settings.seatCount} disabled={!!pending} onChange={e => editSettings({ seatCount: e.target.value })} />
       </label>
+      <BookingWindow seconds={settings.responseSeconds} disabled={!!pending}
+        onChange={responseSeconds => editSettings({ responseSeconds })} />
       <small>Saved limit · {current.seatCount}{highestSeat > 0 && ` · Seat ${highestSeat} is already in use.`}</small>
       <button className="button button-small" disabled={!!pending}>{pending === 'settings' ? 'Saving…' : 'Save settings'}</button>
       <Feedback message={settingsMessage} />

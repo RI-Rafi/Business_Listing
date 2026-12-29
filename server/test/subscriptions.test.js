@@ -75,7 +75,7 @@ test('subscriptions, advance notices and one-time bookings', { skip: !process.en
   await api(customer, path, 'PUT', { notificationsEnabled: false });
   assert.equal((await send()).sent, 0);
   assert.equal(await processNextBooking(), false);
-  await pool.query("UPDATE business_service_people SET status='break', status_until=NOW() WHERE id=$1", [service]);
+  await pool.query("UPDATE business_service_people SET duty_kind='store' WHERE id=$1", [service]);
   await pool.query('UPDATE business_subscriptions SET booking_at=NOW()');
   const results = await Promise.all([processNextBooking(), processNextBooking()]);
   assert.deepEqual(results.sort(), [false, true]);
