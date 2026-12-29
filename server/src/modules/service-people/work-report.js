@@ -2,6 +2,43 @@ const dayMs = 86400000;
 const dhakaOffset = 6 * 3600000;
 export const localDate = time => new Date(Number(new Date(time)) + dhakaOffset).toISOString().slice(0, 10);
 
+// Read the clock without stopping it. A completed session can extend past
+// the owner's checkout time if the worker clocked out during confirmation.
+export function workThrough(sessions, person, through) {
+  const cutoff = new Date(through);
+  const work = [];
+  function add(row, end, active) {
+    const start = new Date(row.started_at);
+    if (start > cutoff) return;
+    if (!active && end <= cutoff) {
+      work.push(row);
+      return;
+    }
+    const until = new Date(Math.min(end, cutoff));
+    const seconds = Math.max(0, Math.floor((until - start) / 1000));
+    const entry = { ...row, active, ended_at: until, worked_seconds: Math.min(seconds, row.worked_seconds ?? seconds) };
+    if (active) work.unshift(entry);
+    else work.push(entry);
+  }
+  for (const row of sessions) add(row, new Date(row.ended_at), false);
+  if (!person) return work;
+
+  const clock = { service_name: person.role, hourly_wage: person.hourly_wage };
+  if (person.status === 'busy' && person.service_started_at) {
+    const deadline = person.status_until ? new Date(person.status_until) : cutoff;
+    add({ ...clock, work_type: 'service', started_at: person.service_started_at,
+      booking_accepted_at: person.booking_accepted_at }, deadline, true);
+    // An expired booking resumes the paused store/sales clock at its deadline,
+    // even if the completion trigger has not yet persisted that transition.
+    if (person.duty_kind && deadline < cutoff) {
+      add({ ...clock, work_type: person.duty_kind, started_at: deadline }, cutoff, true);
+    }
+  } else if (person.duty_started_at) {
+    add({ ...clock, work_type: person.duty_kind, started_at: person.duty_started_at }, cutoff, true);
+  }
+  return work;
+}
+
 // The owner sees pay. Personal history uses the same dates and durations
 // without the customer or pay fields. Pre-migration sessions kept whole minutes.
 export function workReport(sessions, now, owner = false, receiptMonths = []) {

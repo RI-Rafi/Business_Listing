@@ -1,4 +1,5 @@
 import { withNotificationTransaction } from '../notifications/notification.service.js';
+import { processAppointmentAlerts } from '../service-people/advance-bookings.js';
 import { computeNextRunAt, formatFrequencyLabel } from './schedule.js';
 
 function escapeHtml(value) {
@@ -162,6 +163,13 @@ export function startReminderWorker() {
   let timer = null;
 
   async function run() {
+    try {
+      while (!stopped && await processAppointmentAlerts()) {
+        // Drain full batches without delaying the next fifteen-second tick.
+      }
+    } catch (error) {
+      console.error('Could not deliver appointment reminders:', error.message);
+    }
     try {
       while (await processNextDueReminder()) {
         // Drain all currently due reminders.

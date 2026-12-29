@@ -70,7 +70,7 @@ export default function PhotoField({ label, files, onChange, limit }) {
     </div>
     {files.length < limit && <div className="verification-actions">
       <button type="button" className="category-tab" onClick={openCamera}>Take a photo</button>
-      <button type="button" className="category-tab" onClick={() => input.current.click()}>Upload from device</button>
+      <button type="button" className="category-tab" onClick={() => input.current.click()}>Select from this device</button>
       <input hidden ref={input} type="file" aria-label={label} accept="image/jpeg,image/png,image/webp"
         multiple={limit > 1} onChange={e => { add(Array.from(e.target.files)); e.target.value = ''; }} />
     </div>}

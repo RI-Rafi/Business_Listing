@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 
 import ShopImage from '../../../components/ShopImage.jsx';
 import { apiRequest } from '../../../api/http.js';
-import { InspectItemPhotos, ItemThumbnail } from '../components/ProductPhotoGallery.jsx';
+import { InspectItemPhotos, ItemThumbnail, useItemInspection } from '../components/ProductPhotoGallery.jsx';
 import { isSafeHttpUrl, trackShopInteraction, trackWebsiteView } from '../../../api/analytics.js';
 import ItemHoverMenu from '../components/ItemHoverMenu.jsx';
 import ListedCategories from '../../listed-categories/ListedCategories.jsx';
@@ -15,6 +15,7 @@ import GroceryCalories from '../../individual-listings/components/GroceryCalorie
 
 export default function ShopWebsitePage() {
   const { businessId } = useParams();
+  const inspection = useItemInspection(businessId, 'shop_website');
   const { hash } = useLocation();
   const [business, setBusiness] = useState(null);
   const [products, setProducts] = useState([]);
@@ -149,7 +150,7 @@ export default function ShopWebsitePage() {
         </div>
 
         <section className="shop-website-catalog">
-          <ListedCategories key={business.id} business={business} items={listed} onShared={setNotice} hash={hash} />
+          <ListedCategories inspection={inspection} key={business.id} business={business} items={listed} onShared={setNotice} hash={hash} />
           {(!listed.length || inventory.length > 0) && <h2>Featured products &amp; services</h2>}
           {notice && <p className="form-success shop-notice" role="status">{notice}</p>}
 
@@ -183,7 +184,8 @@ export default function ShopWebsitePage() {
                     <strong>৳{Number(product.price)}</strong> · Stock: {product.stock_quantity}
                   </p>
                   {isGroceryShop(business.category) && <GroceryCalories name={product.name} unit={product.quantity_unit} quantity={product.stock_quantity} />}
-                  <InspectItemPhotos businessId={business.id} product={product} />
+                  
+                  <InspectItemPhotos inspection={inspection} businessId={business.id} product={product} />
                 </article>
               ))}
             </div>

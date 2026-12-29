@@ -19,6 +19,7 @@ body { margin: 0; min-width: 320px; }
 a { color: inherit; }
 button, input, textarea { font: inherit; }
 .app-shell { min-height: 100vh; }
+.app-shell:has(.payment-page, .salary-anchor, .salary-inbox) .trending-fab { display: none; }
 .site-header { align-items: center; background: rgba(255,255,255,.9); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; padding: .65rem clamp(1.25rem, 6vw, 6rem); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(14px); }
 .brand { align-items: center; color: var(--ink); display: flex; font-family: Manrope, sans-serif; font-size: 1.2rem; font-weight: 800; gap: .55rem; text-decoration: none; }
 .brand img { height: 48px; object-fit: contain; width: 48px; }
@@ -313,26 +314,64 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 .rich-text { line-height: 1.55; }
 .rich-text p { margin: .35rem 0; }
 .notification-bell-wrap { position: relative; }
-.notification-bell { background: var(--blue-pale); border: 0; border-radius: 999px; color: var(--ink); cursor: pointer; padding: .55rem .75rem; }
-.notification-bell span { background: var(--blue); border-radius: 99px; color: white; display: inline-grid; font-size: .72rem; height: 1.25rem; margin-left: .25rem; place-items: center; min-width: 1.25rem; }
-.notification-panel { background: white; border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 18px 50px rgba(24,55,102,.18); max-height: 70vh; overflow: auto; padding: 1rem; position: absolute; right: 0; top: calc(100% + .7rem); width: min(420px, calc(100vw - 2rem)); z-index: 30; }
-.notification-panel-heading, .notification-toolbar { align-items: center; display: flex; justify-content: space-between; }
-.notification-panel-heading h2 { font-size: 1.2rem; margin: 0; }
-.notification-panel-heading button { background: none; border: 0; cursor: pointer; font-size: 1.5rem; }
-.notification-toolbar { border-bottom: 1px solid var(--line); font-size: .875rem; gap: .5rem; padding: .7rem 0; }
-.notification-toolbar button, .notification-actions button { background: var(--blue-pale); border: 0; border-radius: .45rem; color: var(--blue); cursor: pointer; padding: .45rem .55rem; }
-.notification-toolbar a { color: var(--blue); font-size: .88rem; font-weight: 700; }
+.notification-bell {
+  display: inline-flex; align-items: center; justify-content: center; gap: .32rem; min-width: 42px; min-height: 42px;
+  padding: .5rem .65rem; background: var(--blue-pale); border: 0; border-radius: 999px; color: var(--ink); cursor: pointer;
+}
+.notification-bell:is(:hover,[aria-expanded="true"]) { background: #d8e8ff; }
+.notification-bell span {
+  background: var(--blue); border-radius: 99px; color: white; display: inline-grid; font-size: .72rem;
+  font-weight: 700; height: 1.25rem; padding-inline: .25rem; place-items: center; min-width: 1.25rem;
+}
+.notification-panel {
+  position: absolute; right: 0; top: calc(100% + .7rem); z-index: 30;
+  width: min(420px, calc(100vw - 2rem)); max-height: min(72dvh, calc(100dvh - 8rem));
+  display: flex; flex-direction: column; overflow: hidden; padding: .9rem 0 0; background: white;
+  border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 18px 50px rgba(24,55,102,.18);
+}
+.notification-panel-heading, .notification-toolbar, .notification-title, .notification-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+}
+.notification-panel-heading, .notification-toolbar, .notification-panel .form-error { padding-inline: 1.1rem; }
+.notification-panel-heading h2 { font-size: 1.17rem; margin: 0; }
+.notification-panel button { background: transparent; border: 0; cursor: pointer; color: var(--blue); padding: 0; }
+.notification-toolbar { border-bottom: 1px solid var(--line); padding-block: .35rem .6rem; justify-content: flex-start; gap: 1rem; }
+.notification-toolbar :is(a,button), .notification-links a {
+  color: var(--blue); font-weight: 650; font-size: .81rem; line-height: 1.4; padding-block: .35rem;
+}
+.notification-toolbar a { margin-left: auto; }
+.notification-toolbar button:disabled { color: var(--muted); cursor: default; font-weight: 500; }
+.notification-toolbar :is(a,button:enabled):hover, .notification-links a:hover { text-decoration: underline; }
+.notification-panel .notification-list { overflow-y: auto; overscroll-behavior: contain; }
+.notification-panel .notification-list > p { margin: 1rem; }
 .notification-item { border-bottom: 1px solid #e4ebf5; display: grid; gap: .7rem; grid-template-columns: 1fr auto; padding: .9rem 0; }
-.notification-panel .notification-item { font-size: .875rem; gap: .5rem; grid-template-columns: minmax(0, 1fr); padding-block: .75rem; }
-.notification-unread { border-left: 3px solid var(--blue-light); padding-left: .7rem; }
-.notification-copy { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
-.notification-rich { line-height: 1.45; }
-.notification-rich :is(p, ul, ol) { margin: 0; }
-.notification-rich :is(ul, ol) { padding-left: 1.25rem; }
-.notification-rich a { font-size: inherit; text-decoration: underline; }
-.notification-copy small, .notification-item small { color: var(--muted); }
-.notification-meta { align-items: center; display: flex; gap: .65rem; }
-.notification-meta button { background: none; border: 0; color: var(--blue); cursor: pointer; font-weight: 600; padding: .15rem 0; }
+.notification-panel .notification-item {
+  position: relative; grid-template-columns: minmax(0, 1fr); gap: .24rem; padding: .9rem .95rem .52rem 1.42rem;
+}
+.notification-panel .notification-item:last-child { border: 0; }
+.notification-unread { background: #f5f9ff; }
+.notification-unread::before {
+  content: ''; position: absolute; top: 1.32rem; left: .5rem; height: .46rem; width: .46rem;
+  border-radius: 50%; background: #2867c3;
+}
+.notification-copy { min-width: 0; overflow-wrap: anywhere; font-size: .9rem; line-height: 1.45; }
+.notification-title { align-items: baseline; margin-bottom: .18rem; }
+.notification-title strong { font-size: .96rem; }
+.notification-title time { flex-shrink: 0; color: var(--muted); font-size: .75rem; }
+.notification-business { color: var(--blue); font-size: .8rem; font-weight: 600; }
+.notification-rich { color: #364e6d; line-height: 1.45; margin-block: .15rem; }
+.notification-rich a { color: var(--blue); text-decoration: underline; font-size: inherit; }
+.notification-copy small { display: block; color: #526883; font-size: .78rem; margin-top: .3rem; }
+.notification-links { display: flex; flex-wrap: wrap; column-gap: .75rem; }
+.notification-tools { display: flex; align-items: center; gap: .16rem; }
+.notification-tools button, .notification-panel-heading button {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .5rem; color: #526883;
+}
+.notification-panel-heading button { font-size: 1.4rem; }
+.notification-tools button:hover, .notification-panel-heading button:hover { color: var(--blue); background: var(--blue-pale); }
+.notification-tools .notification-trash:hover { color: #a52b2b; background: #fff0ef; }
+.notification-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.notification-actions button { background: var(--blue-pale); border: 0; border-radius: .45rem; color: var(--blue); cursor: pointer; padding: .45rem .55rem; }
 .notification-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem; justify-content: end; }
 .notification-panel .notification-actions { font-size: .8125rem; justify-content: start; }
 .notification-actions a:not(.button) { color: var(--blue); font-size: inherit; padding: .4rem; }
@@ -354,6 +393,7 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
   .notification-panel { position: fixed; right: 1rem; top: 70px; }
   .notification-item { grid-template-columns: 1fr; }
   .notification-actions { justify-content: start; }
+  .notification-tools button { width: 2.25rem; height: 2.25rem; }
 }
 
 /* Map and search page */
@@ -415,7 +455,7 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 .shop-notice { margin-bottom: 1rem; }
 .shop-footer-links { align-items: center; display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: space-between; margin-top: 2rem; }
 .product-interactive-card { display: grid; gap: .55rem; transition: border-color .16s, box-shadow .16s; }
-.product-interactive-card.is-selected { border-color: var(--blue); box-shadow: 0 8px 24px rgba(43, 87, 158, .15); }
+:is(.directory-card, .market-item-card):has(.inspect-item-toggle[aria-expanded="true"]) { border-color: var(--blue); box-shadow: 0 8px 24px rgba(43, 87, 158, .15); }
 
 /* Floating bottom-right Trending button */
 .trending-fab { align-items: center; background: linear-gradient(135deg, var(--blue) 0%, #1b3f7a 100%); border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; bottom: 1.5rem; box-shadow: 0 12px 28px rgba(24, 55, 102, .28); color: var(--white); display: inline-flex; font-family: Manrope, sans-serif; font-size: .92rem; font-weight: 800; gap: .5rem; padding: .82rem 1.25rem; position: fixed; right: 1.5rem; text-decoration: none; transition: transform .18s, box-shadow .18s, background .18s; z-index: 40; }
@@ -611,6 +651,12 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 form :is(label, input, select, textarea, fieldset), .service-person-config > * { min-width: 0; }
 form :is(input, select, textarea, button), .service-person-config > * { max-width: 100%; }
 
+@media (min-width: 1400px) and (max-width: 1599px) {
+  .site-header:has(.cart-link) { padding-inline: 2rem; }
+  .site-header:has(.feature-tab) { padding-inline: 1rem; }
+  .site-header:has(.feature-tab) nav { gap: .75vw; }
+  .site-header:has(.feature-tab) .brand span { display: none; }
+}
 @media (max-width: 1399px) {
   .site-header, .site-header:has(.feature-tab) { padding-inline: 1rem; }
   .site-header .nav-toggle {
@@ -649,7 +695,7 @@ form :is(input, select, textarea, button), .service-person-config > * { max-widt
   .listing-form, .auth-card, .service-create-fields { grid-template-columns: minmax(0,1fr); }
   .chat-side-tab { max-height: calc(100dvh - 6rem); overflow: auto; }
   .chat-messages-scroll { min-height: min(200px, 32dvh); }
-  .notification-panel-heading, .notification-toolbar { flex-wrap: wrap; gap: .4rem; }
+  .notification-toolbar { flex-wrap: wrap; gap: .9rem; }
   .trending-fab, .chat-dock-tab {
     justify-content: center; width: 46px; height: 46px; padding: 0;
     bottom: calc(.75rem + env(safe-area-inset-bottom)); right: .75rem;

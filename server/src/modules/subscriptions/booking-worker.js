@@ -25,8 +25,8 @@ export async function processNextBooking() {
             });
             results.push(`Requested ${item.quantity} × ${item.name}.`);
           } else {
-            await reserveServicePerson(db, writer, plan.customer_id, item.id, plan.business_id);
-            results.push(`Requested ${item.name}. The provider has two minutes to accept.`);
+            const windowLabel = await reserveServicePerson(db, writer, plan.customer_id, item.id, plan.business_id);
+            results.push(`Requested ${item.name}. The provider has ${windowLabel} to respond.`);
           }
         } catch (error) {
           if (![400, 404, 409].includes(error.status)) throw error;

@@ -1,18 +1,23 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { parse } from 'dotenv';
 
 const path = process.argv[2];
-if (!path) throw new Error('Provide the path to the Google Desktop app OAuth JSON file.');
-const credentials = JSON.parse(await readFile(path, 'utf8')).installed;
+const envFile = new URL('../.env', import.meta.url);
+const saved = parse(await readFile(envFile, 'utf8'));
+const credentials = path ? JSON.parse(await readFile(path, 'utf8')).installed
+  : { client_id: saved.GMAIL_CLIENT_ID, client_secret: saved.GMAIL_CLIENT_SECRET };
 if (!credentials?.client_id || !credentials.client_secret) throw new Error('Expected Google Desktop app credentials.');
 const { client_id, client_secret } = credentials;
 const state = randomBytes(32).toString('base64url');
 const code_verifier = randomBytes(48).toString('base64url');
-const envFile = new URL('../.env', import.meta.url);
 let redirect_uri;
+let consentUrl;
 let exchanging = false;
 const listener = createServer(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.url === '/connect' && !exchanging) return res.writeHead(302, { Location: consentUrl }).end();
   const params = new URL(req.url, redirect_uri).searchParams;
   if (exchanging || params.get('state') !== state) return res.writeHead(400).end();
   exchanging = true;
@@ -47,6 +52,7 @@ listener.listen(0, '127.0.0.1', () => {
     state, access_type: 'offline', prompt: 'consent', code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(code_verifier).digest('base64url'),
   });
-  console.log('Open this link and sign in with the Gmail account that will send codes.\nhttps://accounts.google.com/o/oauth2/v2/auth?' + params);
-  setTimeout(() => listener.close(), 300000).unref();
+  consentUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + params;
+  console.log('Open this local link within 15 minutes and authorize the Gmail sending account.\n' + redirect_uri + '/connect');
+  setTimeout(() => listener.close(), 900000).unref();
 });

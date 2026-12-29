@@ -21,55 +21,113 @@
 .work-directory, .personal-work { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.2fr); align-items: start; gap: 1.35rem; }
 .personal-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 2rem; }
 .work-roster { display: grid; gap: .65rem; margin-bottom: 1rem; }
+.work-roster h2 { grid-column: 1 / -1; margin: 0; font: 700 1rem system-ui; }
+.work-roster h2 span { font-weight: 500; color: #506782; font-size: .85rem; }
+.work-roster .salary-state { margin-top: .4rem; }
+.work-roster button small { margin-top: 0; }
 .work-roster button, .work-months button {
   text-align: left; display: grid; gap: .25rem; padding: 1rem; min-width: 0;
   background: white; border-radius: .85rem; border: 1px solid var(--line); color: var(--ink);
   cursor: pointer; font-size: .93rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .work-roster strong { font-size: 1.08rem; }
+.work-roster .salary-state strong { font-size: .93rem; }
 .work-roster button:hover, .work-months button:hover { border-color: var(--blue); }
 .work-roster button[aria-pressed=true] { background: #e5eeff; border-color: var(--blue); box-shadow: inset 4px 0 0 var(--blue); }
 .work-months { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap: .75rem; margin: 1.3rem 0; }
 .work-months button { background: var(--paper); }
 .work-months button[aria-pressed=true] { color: white; background: #1d447c; border-color: #1d447c; }
 .work-months button[aria-pressed=true] small { color: #a9e7f1; }
-.work-months b { font-size: 1.45rem; }
 .work-months small { text-transform: uppercase; letter-spacing: .09em; font-size: .71rem; font-weight: 700; }
 .work-salary form { background: var(--paper); border-radius: .75rem; padding: .9rem; }
 .work-salary label { font-weight: 650; }
 .work-salary input { padding: .55rem; width: 8rem; border-radius: .45rem; margin-left: .45rem; border: 1px solid var(--line); color: var(--ink); }
+.salary-person, .salary-rate, .salary-period, .salary-due {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem;
+}
+.salary-person h2, .salary-period h3 { margin: 0; }
+.salary-person small { font-size: .91rem; }
+.salary-person .work-badge { margin: 0; }
+.salary-off { font-weight: 600; color: #506782; font-size: .85rem; }
+.salary-rate { justify-content: flex-start; margin-top: .8rem; font-size: .9rem; }
+.work-salary button.text-link { background: transparent; border: none; padding: .25rem; cursor: pointer; font-size: .85rem; }
+.work-salary button.text-link:hover { text-decoration: underline; }
 .salary-anchor { scroll-margin-top: 6rem; }
+.work-salary .salary-anchor { margin: 1.2rem 0 1.6rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.salary-period { margin-bottom: .8rem; }
+.salary-period > div { display: flex; max-width: 100%; border: 1px solid var(--line); border-radius: .65rem; }
+.salary-period button, .salary-period select {
+  color: var(--ink); background: transparent; border: none; cursor: pointer; font: inherit; padding: .4rem .65rem;
+}
+.salary-period select { min-width: 0; font-size: .9rem; font-weight: 650; border-inline: 1px solid var(--line); }
+.salary-period button { font-size: 1.45rem; line-height: 1; min-width: 2.4rem; }
+.salary-period button:disabled { opacity: .35; cursor: default; }
+.salary-period button:enabled:hover { color: var(--blue); background: var(--paper); }
 .salary-summary { background: #eef7fa; border: 1px solid #cee7ed; padding: 1rem; border-radius: .85rem; }
-.salary-summary h3 { margin: 0; }
-.salary-totals { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin: .75rem 0; font-variant-numeric: tabular-nums; }
-.salary-totals > div { flex: 1 1 7rem; }
-.salary-totals strong { font-size: 1.15rem; }
-.salary-totals > div:last-child strong { color: #135a75; }
-.salary-summary .work-actions { margin-bottom: 0; }
-.salary-summary .button[aria-describedby]:disabled { cursor: not-allowed; }
-#salary-unavailable { flex: 1 1 15rem; margin: 0; }
-.salary-result { margin: .8rem 0 0; font-weight: 600; }
+.salary-balance { padding: clamp(1rem, 2vw, 1.35rem); font-variant-numeric: tabular-nums; }
+.salary-due > div:first-child span { color: #135a75; font-weight: 650; font-size: .93rem; }
+.salary-due strong { display: block; font-size: clamp(1.9rem, 3vw, 2.4rem); letter-spacing: -.04em; line-height: 1.28; }
+.salary-state, .salary-buttons, .salary-test-info { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.salary-state { gap: .45rem; }
+.salary-state small, .salary-test-info small { margin: 0; }
+.salary-test-info { margin-top: .8rem; justify-content: space-between; }
+.salary-checkout h3 { margin: 1.5rem 0 .75rem; }
+.salary-totals {
+  display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem;
+  border-top: 1px solid #c3dee3; padding-top: .95rem;
+}
+.salary-totals > div { flex: 1 1 7.5rem; }
+.salary-totals small { margin: 0 0 .15rem; }
+.salary-totals strong { font-size: 1.1rem; }
+.salary-paid { color: #05623b; }
+.salary-foot { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+.salary-foot:not(:empty) { margin-top: .85rem; }
+.salary-foot small { margin: 0; }
+.salary-foot button.text-link { font-size: .8rem; }
+.salary-foot button.salary-custom { margin-left: auto; color: #416085; font-weight: 600; }
+.salary-clock::before {
+  content: ''; display: inline-block; width: .48rem; height: .48rem; border-radius: 50%; margin-right: .5rem;
+  background: #098069;
+}
+.work-salary .salary-test-form { margin-bottom: 0; background: white; }
+.salary-test-form small { flex-basis: 100%; }
+.salary-balance > small { margin-top: .6rem; }
+.salary-confirmation { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin-top: .75rem; font-size: .9rem; }
+.salary-confirmation small { margin: 0; }
 .salary-history { margin: 1.2rem 0 1.7rem; }
 .salary-inbox { max-width: 920px; }
 .salary-inbox .salary-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: .75rem; }
 .salary-inbox .salary-summary strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-.salary-inbox .salary-payment { padding: 1rem 0; gap: .85rem; }
-.salary-inbox .salary-payment:last-child { border: 0; }
 .salary-inbox .order-filter select { max-width: min(100%, 18rem); }
-.salary-payment { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .8rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
-.salary-payment > div { flex: 1 1 12rem; }
-.salary-dialog { width: min(94%, 490px); color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
+.salary-payment {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 1.2rem;
+  padding: 1rem 0; border-bottom: 1px solid var(--line); font-size: .92rem;
+}
+.salary-payment:last-child { border: 0; }
+.salary-payment > div > strong { display: block; margin-bottom: .25rem; }
+.salary-payment > strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.salary-payment-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-width: 11rem; }
+.receipt-link { border: none; background: none; font-size: .85rem; font-weight: 650; padding: .4rem 0; color: var(--blue); cursor: pointer; }
+.receipt-link:hover { text-decoration: underline; }
+.receipt-amount {
+  display: grid; gap: .15rem; text-align: center; background: var(--paper); border-radius: .9rem;
+  padding: 1.25rem .8rem; margin-block: 1.25rem; font-size: .94rem;
+}
+.receipt-amount strong { font-size: 2rem; letter-spacing: -.04em; }
+.receipt-fields {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: baseline;
+  gap: .85rem 1rem; margin: 0; font-size: .95rem;
+}
+.receipt-fields dt { color: #506782; }
+.receipt-fields dd { text-align: right; margin: 0; font-weight: 600; }
+.receipt-fields .payment-reference { font-weight: 400; }
+.salary-receipt .work-actions { border-top: 1px dashed var(--line); padding-top: 1.2rem; margin: 1.2rem 0 0; }
+.salary-dialog.payment-panel { width: min(94%, 530px); padding: clamp(1rem, 2vw, 1.5rem); color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
 .salary-dialog::backdrop { background: #0f244d80; }
-.salary-dialog h2, .salary-dialog p { margin: 0 0 .5rem; }
+.salary-dialog h2, .salary-dialog p { margin: 0 0 .25rem; }
 .salary-dialog small { display: block; color: #506782; margin-top: .2rem; }
-.salary-dialog .payment-total { margin: 1rem 0; }
-.salary-dialog .payment-methods { margin-top: 1rem; }
-.salary-demo-amount { background: var(--paper); padding: .8rem; border-radius: .75rem; gap: .25rem; }
-.salary-demo-amount input { background: white; font-weight: 650; }
-.salary-dialog .payment-methods label { padding: .75rem; }
-.salary-confirm { display: flex; align-items: start; gap: .5rem; cursor: pointer; }
-.salary-confirm input { margin-top: .35rem; }
-.salary-dialog .demo-actions { margin-top: 1.1rem; }
+.salary-confirm { display: flex; align-items: start; gap: .6rem; margin-top: 1rem; cursor: pointer; }
+.salary-confirm input { margin: .16rem 0 0; width: 1.1rem; height: 1.1rem; flex-shrink: 0; accent-color: var(--blue); }
 @media print {
   body:has(> .salary-receipt[open]) > :not(.salary-receipt[open]), .salary-receipt .work-actions { display: none !important; }
   .salary-receipt[open] { position: static; margin: 0; width: 100%; }
@@ -86,17 +144,10 @@
 .work-privacy label { cursor: pointer; font-weight: 650; }
 .work-privacy input { accent-color: var(--blue); }
 .work-privacy a { display: inline-block; margin-top: .5rem; }
-.experience-card {
-  color: white; border-radius: 1rem; padding: clamp(1.25rem,3vw,2rem);
-  background: repeating-radial-gradient(circle at 97% 10%, transparent 0 36px, #ffffff0b 37px 48px, transparent 49px 68px),
-              linear-gradient(135deg,#102e59,#155e77);
-}
-.experience-card small { text-transform: uppercase; color: #94eadc; letter-spacing: .12em; font-size: .72rem; font-weight: 700; }
-.experience-card h2 { margin-top: 1.7rem; font-size: 1.7rem; }
-.experience-card p { margin: 0 0 .45rem; color: #b9e3ff; }
-.experience-card > div { border-top: 1px solid #ffffff55; padding-top: 1rem; margin-top: 1.7rem; display: flex; gap: 1rem; flex-wrap: wrap; }
-.experience-card span { flex: 1 1 7rem; color: #94eadc; font-size: .82rem; }
-.experience-card b { display: block; color: white; font-size: 1.35rem; }
+.experience-card { display: block; border-radius: 1rem; overflow: hidden; box-shadow: 0 8px 20px #102e5914; }
+.experience-card canvas { display: block; width: 100%; height: auto; }
+.experience-card + .work-actions .text-link { font-size: .91rem; background: none; border: 0; padding: .35rem 0; cursor: pointer; }
+.experience-card + .work-actions .text-link:hover { text-decoration: underline; }
 .public-experience { max-width: 600px; }
 .public-experience .experience-card { margin-bottom: 1rem; }
 .work-badge { font-size: .8rem; font-weight: 650; border-radius: 1rem; background: #d8f7ed; color: #0c604e; padding: .2rem .5rem; margin-left: .4rem; }
@@ -109,7 +160,23 @@
   .work-roster { grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
 }
 @media (max-width: 500px) {
+  .salary-checkout .checkout-summary { gap: .9rem; }
+  .salary-checkout .payment-summary { gap: .65rem; }
+  .salary-checkout .payment-methods { margin-top: 1rem; }
+  .salary-checkout .payment-methods label { padding: .65rem; margin-top: .5rem; }
+  .salary-buttons { width: 100%; justify-content: space-between; gap: .45rem; }
+  .salary-totals { gap: .75rem; }
+  .salary-totals > div { flex-basis: 6rem; }
+  .salary-payment { grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; }
+  .salary-payment-actions { grid-column: 1 / -1; }
+  .receipt-fields { font-size: .86rem; }
+  .salary-buttons .button { padding: .75rem 1rem; font-size: .9rem; }
+  .salary-period > div { width: 100%; }
+  .salary-period select { flex: 1; }
   .work-day summary strong { float: none; display: block; margin-left: 1rem; }
   .work-entry { flex-wrap: wrap; }
   .work-salary input { display: block; margin: .35rem 0 0; }
 }
+.service-person.service-unavailable { background: #f1f3f6; border-color: #ccd3df; color: #455367; }
+.work-actions .reject-booking { border-color: #cf8190; color: #a22239; background: white; }
+.service-person-config select { width: 100%; padding: .65rem; border: 1px solid var(--line); border-radius: .6rem; font: inherit; }

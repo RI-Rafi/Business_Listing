@@ -25,7 +25,15 @@
   border: 1px solid #a9bed9; padding: .85rem; background: #fafcff; color: inherit; font: inherit;
   border-radius: .62rem; width: 100%; min-width: 0; font-weight: 400;
 }
-.verification-progress { display: grid; grid-template-columns: repeat(4,1fr); gap: .45rem; margin-top: 2rem; }
+.verification-progress { display: grid; grid-template-columns: 1fr 1.6fr 1fr 1.1fr; gap: .45rem; margin-top: 2rem; }
+.identification-choice { border-top: 1px solid var(--line); padding: .8rem 0; }
+.verification-form .identification-choice label { display: flex; align-items: center; cursor: pointer; }
+.verification-form .identification-choice input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--blue); }
+.identification-choice .proof-field { padding-left: 1.7rem; }
+@media (max-width: 440px) {
+  .verification-progress { grid-template-columns: 1fr 1fr; }
+  .identification-choice .proof-field { padding-left: 0; }
+}
 .verification-progress span { color: #566b88; font-size: clamp(.72rem, 2.6vw, .9rem); border-top: 4px solid var(--line); padding-top: .5rem; }
 .verification-progress .reached { color: var(--blue); border-color: var(--blue); font-weight: 700; }
 .verification-actions, .verification-heading, .proof-navigation, .verification-request {

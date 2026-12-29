@@ -19,7 +19,7 @@ test('unaccepted bookings expire globally and seats can be rebooked immediately'
     await pool.end();
   });
   await db.query('BEGIN; SET LOCAL search_path = pg_temp');
-  for (const table of ['businesses', 'business_service_people', 'notifications', 'users', 'user_activities']) {
+  for (const table of ['businesses', 'business_service_people', 'advance_service_bookings', 'service_booking_cooldowns', 'service_person_work_sessions', 'notifications', 'users', 'user_activities']) {
     await db.query(`CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL)`);
   }
   const customer = randomUUID();
@@ -29,8 +29,8 @@ test('unaccepted bookings expire globally and seats can be rebooked immediately'
   async function seat(deadline, accepted = false) {
     const result = await db.query(
       `INSERT INTO business_service_people(business_id,user_id,service_name,accepted_at,status,customer_id,
-         booking_accepted_at,booking_expires_at)
-       VALUES ($1,$2,'Haircut',NOW(),'booked',$3,CASE WHEN $4 THEN NOW() END,
+         duty_kind,booking_accepted_at,booking_expires_at)
+       VALUES ($1,$2,'Haircut',NOW(),'booked',$3,'store',CASE WHEN $4 THEN NOW() END,
          clock_timestamp() + $5::interval) RETURNING id,user_id`,
       [shop, randomUUID(), customer, accepted, deadline]);
     return result.rows[0];

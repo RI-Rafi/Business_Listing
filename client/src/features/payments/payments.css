@@ -64,7 +64,10 @@
 .cart-stepper input { width: 3.5rem; border: none; color: var(--ink); text-align: center; padding: .6rem .2rem; appearance: textfield; }
 .cart-stepper input::-webkit-inner-spin-button { appearance: none; }
 .cart-stepper :focus-visible { outline-offset: -3px; }
-.payment-methods { border: 0; padding: 0; margin: 1.6rem 0 0; }
+.payment-methods {
+  border: 0; padding: 0; margin: 1.6rem 0 0; min-width: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); column-gap: .65rem;
+}
 .payment-methods label {
   display: flex;
   align-items: start;
@@ -72,24 +75,33 @@
   margin-top: .75rem;
   border: 1px solid var(--line);
   border-radius: .8rem;
-  padding: 1rem;
+  padding: .85rem;
   cursor: pointer;
+  font-size: .93rem;
 }
-.payment-methods input { margin: .23rem 0 0; accent-color: var(--blue); flex-shrink: 0; }
-.payment-methods label:has(:checked) { border-color: var(--blue); background: #f2f7ff; }
+.payment-methods input { margin: .2rem 0 0; accent-color: var(--blue); flex-shrink: 0; width: 1rem; height: 1rem; }
+.payment-methods label:has(:checked) { border-color: var(--blue); background: #f2f7ff; box-shadow: inset 0 0 0 .5px var(--blue); }
+.payment-methods label:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
 .payment-methods label:has(:disabled) { cursor: not-allowed; color: var(--muted); }
+.payment-methods + .payment-hint { margin-top: .7rem; }
+.payment-methods small, .payment-hint { font-size: .82rem; }
 .payment-page small { display: block; margin-top: .25rem; font-size: .83rem; line-height: 1.45; }
 .checkout-summary { display: grid; gap: 1.3rem; }
-.checkout-summary > .text-link { justify-self: center; font-size: .9rem; }
 .payment-summary { display: grid; gap: .9rem; font-variant-numeric: tabular-nums; }
 .payment-summary .payment-line > :last-child { flex-shrink: 0; }
 .summary-items { background: var(--paper); border-radius: .6rem; padding: 1rem; display: grid; gap: .8rem; }
 .summary-items .payment-line { flex-wrap: wrap; }
 .payment-total { font-size: 1.18rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.payment-status { font-size: .8rem; font-weight: 700; border-radius: 1rem; padding: .35rem .7rem; display: inline-block; white-space: nowrap; text-transform: capitalize; }
-.payment-status.is-paid { color: #146445; background: #def7eb; }
-.payment-status.is-simulated { color: #613a9c; background: #f0e8ff; }
+.payment-status {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
+  font-size: .82rem; font-weight: 700; line-height: 1.35; border-radius: 1rem;
+  padding: .32rem .72rem; white-space: nowrap; text-transform: capitalize; vertical-align: middle;
+  print-color-adjust: exact;
+}
+.payment-status.is-paid { color: #05623b; background: #dcf8e9; }
+.payment-status.is-simulated { color: #3f5470; background: #edf2fa; }
 .payment-status.is-pending { color: #825006; background: #fff1cf; }
+.payment-status.is-unpaid { color: #884307; background: #ffedcf; text-transform: none; }
 .payment-status.is-cancelled { color: #435977; background: #ecf0f6; }
 .payment-status.is-failed { color: #a52b2b; background: #fff0ef; }
 .payment-history { max-width: 1200px; width: min(100% - 2rem, 1200px); }
@@ -108,11 +120,21 @@
 .payment-table td { border-top: 1px solid var(--line); }
 .payment-table td:first-child, .payment-table td:nth-last-child(2) { white-space: nowrap; }
 .payment-detail { max-width: 680px; }
+.payment-detail h1 { font-size: clamp(1.65rem, 4vw, 2.1rem); line-height: 1.14; margin: .85rem 0 1.25rem; }
+.payment-info { align-items: start; gap: .8rem; }
+.payment-info > div:last-child { text-align: right; }
+.payment-info .text-link:hover { text-decoration: underline; }
 .payment-detail .payment-summary { margin: 1.5rem 0; }
+.payment-detail .summary-items { padding: .95rem 1rem; }
+.payment-detail .payment-total { border-top-style: dashed; }
+.order-address { font-size: .94rem; }
+.invoice-references { margin-top: 1rem; }
 .payment-detail p { line-height: 1.65; }
 .payment-reference { font-size: .81rem; margin: 0; }
 .payment-controls { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
 @media (max-width: 760px) {
+  .payment-info { display: grid; }
+  .payment-info > div:last-child { text-align: left; }
   .checkout-layout { grid-template-columns: minmax(0, 1fr); }
   .cart-line { grid-template-columns: minmax(0,1fr) auto; gap: .8rem; }
   .cart-stepper { grid-row: 2; justify-self: start; }

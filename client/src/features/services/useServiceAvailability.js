@@ -46,7 +46,7 @@ export default function useServiceAvailability(path, pollMs, onSettings) {
     }
   }, [path, pollMs, onSettings]);
 
-  const counting = people.some(person => person.status_until || isPendingBooking(person));
+  const counting = people.some(person => person.status_until || person.blocked_until || isPendingBooking(person));
   useEffect(() => {
     if (!counting) return;
     const tick = setInterval(() => {

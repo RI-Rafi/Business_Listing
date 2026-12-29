@@ -32,24 +32,27 @@ router.get('/:id', validate(z.object({ params })), async (req, res) => {
   const { rows: [shop] } = await query(
     `SELECT b.id,b.name,b.address,b.city,b.latitude AS pin_lat,b.longitude AS pin_lng,b.is_verified,
        b.verification_pending,u.email AS owner_email,v.id AS submission_id,v.email,v.verified_at,
-       v.submitted_at,v.latitude,v.longitude,v.accuracy,v.rejection_reason,v.license_photo,v.shop_photos
+       v.submitted_at,v.latitude,v.longitude,v.accuracy,v.rejection_reason,v.license_photo,v.shop_photos,
+       v.nid_photo,v.tin_photo,v.passport_photo
      FROM businesses b JOIN users u ON u.id=b.owner_id
      LEFT JOIN business_verifications v ON v.business_id=b.id
      WHERE b.id=$1 AND b.status<>'suspended'`, [req.params.id]);
   if (!shop) return res.status(404).json({ message: 'Shop not found.' });
   const photoUrl = bytes => 'data:image/jpeg;base64,' + bytes.toString('base64');
   if (shop.submission_id) {
-    shop.license_photo = photoUrl(shop.license_photo);
+    for (const key of ['license_photo','nid_photo','tin_photo','passport_photo']) {
+      if (shop[key]) shop[key] = photoUrl(shop[key]);
+    }
     shop.shop_photos = shop.shop_photos.map(photoUrl);
   }
   res.json({ shop });
 });
 
 const decision = z.strictObject({
-  action: z.enum(['verify', 'reject', 'revoke']),
+  action: z.enum(['verify', 'reject', 'request', 'revoke']),
   submissionId: z.guid().optional(),
   reason: z.string().trim().max(2000).optional(),
-}).refine(value => value.action !== 'reject' || value.reason);
+}).refine(value => !['reject','request'].includes(value.action) || value.reason);
 
 router.patch('/:id', validate(z.object({ params, body: decision })), async (req, res) => {
   const { action, submissionId, reason } = req.validated.body;
@@ -64,11 +67,11 @@ router.patch('/:id', validate(z.object({ params, body: decision })), async (req,
     if (shop.verification_pending) {
       if (!submissionId || action === 'revoke') throw stale();
       const decision = await db.query(
-        `UPDATE business_verifications SET reviewed_by=$3, reviewed_at=NOW(), rejection_reason=$4
+        `UPDATE business_verifications SET reviewed_by=$3, reviewed_at=NOW(), rejection_reason=$4, additional_requested=$5
          WHERE business_id=$1 AND id=$2 AND reviewed_at IS NULL`,
-        [id, submissionId, req.user.sub, verified ? null : reason]);
+        [id, submissionId, req.user.sub, verified ? null : reason, action === 'request']);
       if (!decision.rowCount) throw stale();
-    } else if (shop.status !== 'active' || submissionId || action === 'reject' || shop.is_verified === verified) {
+    } else if (shop.status !== 'active' || submissionId || ['reject','request'].includes(action) || shop.is_verified === verified) {
       throw stale();
     }
     const { rows: [updated] } = await db.query(
@@ -80,9 +83,10 @@ router.patch('/:id', validate(z.object({ params, body: decision })), async (req,
     const text = {
       verify: ['Business verified', 'Your shop is verified and listed in Businesses.'],
       reject: ['Verification rejected', 'Please provide the following information and resubmit your application.'],
+      request: ['More identification requested', 'Please add the requested documents to your application. Your previous evidence is saved.'],
       revoke: ['Verification revoked', 'Your shop is now unverified. You can submit a new application from your profile.'],
     }[action];
-    const note = action === 'reject' ? '<p>' + reason.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    const note = ['reject','request'].includes(action) ? '<p>' + reason.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;').replace(/\r?\n/g, '<br>') + '</p>' : '';
     await writer.createNotification({
       userId: shop.owner_id, type: 'business_verification', title: text[0], message: text[1] + note,

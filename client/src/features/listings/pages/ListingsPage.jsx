@@ -1,4 +1,5 @@
 import BusinessLocationPicker from '../components/BusinessLocationPicker.jsx';
+import BookingWindow from '../../services/components/BookingWindow.jsx';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest, shopImageUrl } from '../../../api/http.js';
 import { trackBusinessImpressions, trackShopClick } from '../../../api/analytics.js';
@@ -293,6 +294,7 @@ export default function ListingsPage({ directory = false, user }) {
       {!directory && (
         <div className="owner-tabs">
           <button type="button" className="category-tab" aria-pressed={activeTab === 'listings'} onClick={() => setActiveTab('listings')}>Profile</button>
+          <Link className="category-tab" to={`/people/${user.id}`}>Public profile</Link>
           <Link className="category-tab" to="/payments">Order history</Link>
           <Link className="category-tab" to="/services/history">Service history</Link>
           <Link className="category-tab" to="/services/salary-history">Salary history</Link>
@@ -387,6 +389,8 @@ export default function ListingsPage({ directory = false, user }) {
             <label><span className="required-label">Business name</span><input required minLength="2" maxLength="160" value={businessForm.name} onChange={(event) => setBusinessForm({ ...businessForm, name: event.target.value })} /></label>
             <label><span className="required-label">Category</span><input required list="business-categories" placeholder="Choose or enter a category" maxLength="100" value={businessForm.category} onFocus={() => setPopularCategories(topCategories())} onBlur={() => rememberCategory(businessForm.category)} onChange={(event) => setBusinessForm({ ...businessForm, category: event.target.value })} /><datalist id="business-categories">{[...new Set([...categoryOptions, ...popularCategories])].map((category) => <option key={category} value={category} />)}</datalist>{popularCategories.map((category) => <button type="button" className="category-tab" key={category} onClick={() => setBusinessForm({ ...businessForm, category })}>{category}</button>)}</label>
             <div className="field-wide service-create-fields"><label><span>Service person required?</span><select value={businessForm.servicePersonRequired ? 'yes' : 'no'} onChange={(event) => { const required = event.target.value === 'yes'; setBusinessForm({ ...businessForm, servicePersonRequired: required, seatCount: required ? (businessForm.seatCount || 1) : 0, serviceName: /salon|saloon|haircut/i.test(businessForm.category) ? 'Hair Dresser' : businessForm.serviceName }); }}><option value="no">No</option><option value="yes">Yes</option></select></label>{businessForm.servicePersonRequired && <><label><span className="required-label">Service name / call-name</span><input required placeholder="e.g. Hair Dresser" value={businessForm.serviceName} onChange={(event) => setBusinessForm({ ...businessForm, serviceName: event.target.value })} /></label><label><span className="required-label">Shop seats</span><input required type="number" min="1" max="100" value={businessForm.seatCount || 1} onChange={(event) => setBusinessForm({ ...businessForm, seatCount: Number(event.target.value) })} /></label><label>Service person's account email (optional)<input type="email" value={businessForm.servicePersonEmail || ''} onChange={(event) => setBusinessForm({ ...businessForm, servicePersonEmail: event.target.value })} /></label></>}</div>
+            {businessForm.servicePersonRequired && <BookingWindow seconds={businessForm.responseSeconds}
+              onChange={responseSeconds => setBusinessForm({ ...businessForm, responseSeconds })} />}
             {businessForm.servicePersonRequired && businessForm.servicePersonEmail && <label>Base rate (৳ / hour)
               <input type="number" required min="0" max="9999999999.99" step="0.01" value={businessForm.hourlyWage ?? ''}
                 onChange={event => setBusinessForm({ ...businessForm, hourlyWage: event.target.value })} />

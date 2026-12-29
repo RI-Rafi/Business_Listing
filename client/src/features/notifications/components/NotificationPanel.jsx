@@ -26,15 +26,15 @@ export default function NotificationPanel({ revision, onClose, onChanged }) {
   }
 
   return (
-    <aside className="notification-panel" aria-label="Notifications">
+    <aside className="notification-panel" id="notification-panel" aria-label="Notifications">
       <div className="notification-panel-heading">
         <h2>Notifications</h2>
         <button type="button" onClick={onClose} aria-label="Close notifications">×</button>
       </div>
-      {error && <p className="form-error">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="notification-toolbar">
-        <button onClick={() => act('/notifications/read-all')}>Mark all read</button>
-        <button onClick={() => act('/notifications/clear')}>Clear all</button>
+        <button disabled={!notifications?.length} onClick={() => act('/notifications/read-all')}>Mark all read</button>
+        <button disabled={!notifications?.length} onClick={() => act('/notifications/clear')}>Clear all</button>
         <Link to="/notifications/trash" onClick={onClose}>Trash</Link>
       </div>
       <div className="notification-list">
