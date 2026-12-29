@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from './Cart.jsx';
 import { money } from './PaymentSummary.jsx';
+import GroceryCalories from '../individual-listings/components/GroceryCalories.jsx';
 
 export default function CartPage() {
   const { items, setQuantity, remove } = useCart();
@@ -29,7 +30,11 @@ export default function CartPage() {
         </div>
         {lines.map(({ productId, name, price, quantity, stock, unit }) => (
           <div key={productId} className="cart-line">
-            <div><strong>{name}</strong><small>{money(price)} · {unit || 'Per item'}</small></div>
+            <div>
+              <strong>{name}</strong>
+              <small>{money(price)} · {unit || 'Per item'}</small>
+              {unit && <GroceryCalories name={name} unit={unit} quantity={quantity} />}
+            </div>
             <div className="cart-stepper">
               <button aria-label={`Decrease ${name}`} disabled={quantity <= 1} onClick={() => setQuantity(productId, quantity - 1)}>−</button>
               <input type="number" min="1" max={stock} value={emptyInput === productId ? '' : quantity}

@@ -206,7 +206,7 @@ async function ownedBusiness(businessId, userId) {
 export async function listMyProducts(request, response, next) {
   try {
     const result = await query(
-      `SELECT p.id, p.name, p.description, p.price, p.stock_quantity, p.category, p.created_at,
+      `SELECT p.id, p.name, p.description, p.price, p.stock_quantity, p.quantity_unit, p.category, p.created_at,
               (SELECT COUNT(*)::int FROM product_photos WHERE product_id=p.id) AS photo_count,
               product_thumbnail(p.id) AS thumbnail, b.status='pending' AS private_preview
        FROM products p JOIN businesses b ON b.id=p.business_id
@@ -230,7 +230,7 @@ export async function createProduct(request, response, next) {
     const result = await saveProductWithPhotos(
       `INSERT INTO products (business_id, name, slug, description, price, stock_quantity, category)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, name, description, price, stock_quantity, category, created_at`,
+       RETURNING id, name, description, price, stock_quantity, quantity_unit, category, created_at`,
       [request.params.businessId, name.trim(), `${slugBase}-${randomUUID().slice(0, 8)}`, String(description).slice(0, 2000), parsedPrice, parsedStock, String(category).slice(0, 100)],
       request.files, undefined, request.body.thumbnail,
       {
@@ -296,7 +296,7 @@ export async function updateProduct(request, response, next) {
       `UPDATE products
        SET name=$1, description=$2, price=$3, stock_quantity=$4, category=$5, updated_at=NOW()
        WHERE id=$6 AND business_id=$7 AND is_active=TRUE
-       RETURNING id, name, description, price, stock_quantity, category, created_at`,
+       RETURNING id, name, description, price, stock_quantity, quantity_unit, category, created_at`,
       [name.trim(), description.slice(0, 2000), parsedPrice, parsedStock, category.slice(0, 100), request.params.productId, request.params.businessId],
       request.files,
       request.body.removePhotoIds, request.body.thumbnail,

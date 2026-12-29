@@ -5,6 +5,8 @@ import ProductPhotoGallery, { InspectItemPhotos, ItemThumbnail } from '../../lis
 import { trackShopInteraction } from '../../../api/analytics.js';
 import ItemHoverMenu from '../../listings/components/ItemHoverMenu.jsx';
 import { AddToCart } from '../../payments/Cart.jsx';
+import { unitLabel } from '../calories.js';
+import GroceryCalories from './GroceryCalories.jsx';
 
 const blank = () => ({ name: '', price: '', quantity: '', unit: 'Per Item' });
 export default function MarketInventory({
@@ -78,8 +80,10 @@ export default function MarketInventory({
         <ItemThumbnail businessId={businessId} product={item} />
         <div>
           <h3>{item.name}</h3>
-          <p>৳{Number(item.price).toFixed(2)} <span>per {item.quantity_unit}</span></p>
-          <small>{item.stock_quantity} {item.quantity_unit} available</small>
+          <p>৳{Number(item.price).toFixed(2)} <span>per {unitLabel(item.quantity_unit)}</span></p>
+          <small>{item.stock_quantity} {unitLabel(item.quantity_unit, item.stock_quantity)} available</small>
+          <GroceryCalories name={item.name} unit={item.quantity_unit}
+            quantity={isOwner ? item.stock_quantity : Number(customerQty[item.id] || 1)} />
         </div>
 
         <ItemHoverMenu
@@ -114,7 +118,7 @@ export default function MarketInventory({
             >
               Request
             </button>
-            <AddToCart product={item} quantity={customerQty[item.id]} businessId={businessId} businessName={businessName} />
+            <AddToCart product={item} quantity={customerQty[item.id]} businessId={businessId} businessName={businessName} marketUnit={item.quantity_unit} />
           </div>
         )}
       </article>
@@ -178,6 +182,7 @@ export default function MarketInventory({
                 </div>
               )}
 
+              <small>For calorie estimates on packaged foods, include the size in the name, such as Rice 5 kg or Milk 1 L.</small>
               <div className="market-table-head">
                 <span>Item name</span>
                 <span>Price (BDT)</span>

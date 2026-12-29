@@ -10,17 +10,31 @@ import { startReminderWorker } from './modules/reminders/reminders.worker.js';
 function start() {
   const server = createServer(app);
   attachNotificationSocket(server);
-  startBookingWorker();
-  startBookingExpiryWorker();
-  startReminderWorker();
-  server.listen(env.PORT, () => {
-    console.log(`API listening at http://localhost:${env.PORT}`);
-  });
 
-  // Warm up PostgreSQL without blocking port binding so Neon cold starts do not cause ERR_CONNECTION_REFUSED.
-  pool.query('SELECT 1').catch((error) => {
-    console.error('Could not connect to PostgreSQL:', error.message);
+  let waitingForPort = false;
+  function onListenError(error) {
+    if (error.code !== 'EADDRINUSE' || env.NODE_ENV !== 'development') throw error;
+    if (!waitingForPort) {
+      console.warn(`Port ${env.PORT} is in use. Stop the other server to free it. Retrying every 3 seconds.`);
+      waitingForPort = true;
+    }
+    setTimeout(() => server.listen(env.PORT), 3000);
+  }
+
+  server.on('error', onListenError);
+  server.once('listening', () => {
+    server.off('error', onListenError);
+    console.log(`API listening at http://localhost:${env.PORT}`);
+
+    // Only the process serving requests should run background jobs.
+    startBookingWorker();
+    startBookingExpiryWorker();
+    startReminderWorker();
+    pool.query('SELECT 1').catch((error) => {
+      console.error('Could not connect to PostgreSQL:', error.message);
+    });
   });
+  server.listen(env.PORT);
 }
 
 start();

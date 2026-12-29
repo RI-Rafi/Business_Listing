@@ -17,10 +17,10 @@ export default function NotificationPanel({ revision, onClose, onChanged }) {
     return () => controller.abort();
   }, [revision]);
 
-  async function act(path) {
+  async function act(path, options = { method: 'PATCH' }) {
     setError('');
     try {
-      await apiRequest(path, { method: 'PATCH' });
+      await apiRequest(path, options);
       onChanged();
     } catch (e) { setError(e.message); }
   }

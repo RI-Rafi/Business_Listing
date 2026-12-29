@@ -4,6 +4,8 @@ import ProductPhotoPicker, { productFormData } from './ProductPhotoPicker.jsx';
 import ProductPhotoGallery, { InspectItemPhotos, ItemThumbnail, useItemInspection } from './ProductPhotoGallery.jsx';
 import ListingFields from '../../listed-categories/ListingFields.jsx';
 import { isHaircutShop } from '../../listed-categories/catalog.js';
+import { isGroceryShop } from '../../individual-listings/calories.js';
+import GroceryCalories from '../../individual-listings/components/GroceryCalories.jsx';
 
 const emptyItem = { name: '', description: '', price: '', stockQuantity: '0', category: '' };
 
@@ -173,6 +175,7 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
                   <div>
                     <p>৳{Number(product.price).toFixed(2)} · {isHaircutShop(businessCategory) && product.stock_quantity === 0
                       ? `Listed category · ${product.category || 'Haircut'}` : `Stock: ${product.stock_quantity}`}</p>
+                    {isGroceryShop(businessCategory) && <GroceryCalories name={product.name} unit={product.quantity_unit} quantity={product.stock_quantity} />}
                     {product.description && <p>{product.description}</p>}
                   </div>
                   <InspectItemPhotos inspection={inspection} businessId={businessId} product={product} />

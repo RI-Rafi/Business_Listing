@@ -132,6 +132,7 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 .market-item-card { align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: .8rem; display: flex; gap: .6rem; justify-content: space-between; padding: 1rem; }
 .market-item-card h3,.market-item-card p { margin: 0 0 .3rem; }
 .market-item-card small,.market-item-card span { color: var(--muted); }
+.grocery-calories { display: block; margin-top: .25rem; }
 .request-controls { display: flex; gap: .35rem; }
 .request-controls input { border: 1px solid var(--line); border-radius: .5rem; min-width: 55px; width: 62px; }
 .market-requests { margin-top: 1.5rem; }
@@ -372,6 +373,9 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 .notification-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
 .notification-actions button { background: var(--blue-pale); border: 0; border-radius: .45rem; color: var(--blue); cursor: pointer; padding: .45rem .55rem; }
 .notification-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem; justify-content: end; }
+.notification-panel .notification-actions { font-size: .8125rem; justify-content: start; }
+.notification-actions a:not(.button) { color: var(--blue); font-size: inherit; padding: .4rem; }
+.notification-actions .notification-accept { background: var(--blue); color: white; }
 .empty-notifications { color: var(--muted); text-align: center; }
 
 @media (max-width: 760px) {

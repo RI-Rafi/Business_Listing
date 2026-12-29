@@ -10,6 +10,8 @@ import ItemHoverMenu from '../components/ItemHoverMenu.jsx';
 import ListedCategories from '../../listed-categories/ListedCategories.jsx';
 import VerificationStatus from '../../verification/VerificationStatus.jsx';
 import { splitCatalog } from '../../listed-categories/catalog.js';
+import { isGroceryShop } from '../../individual-listings/calories.js';
+import GroceryCalories from '../../individual-listings/components/GroceryCalories.jsx';
 
 export default function ShopWebsitePage() {
   const { businessId } = useParams();
@@ -181,6 +183,8 @@ export default function ShopWebsitePage() {
                   <p>
                     <strong>৳{Number(product.price)}</strong> · Stock: {product.stock_quantity}
                   </p>
+                  {isGroceryShop(business.category) && <GroceryCalories name={product.name} unit={product.quantity_unit} quantity={product.stock_quantity} />}
+                  
                   <InspectItemPhotos inspection={inspection} businessId={business.id} product={product} />
                 </article>
               ))}

@@ -59,7 +59,7 @@ export function CartLink() {
   </Link>;
 }
 
-export function AddToCart({ product, quantity, businessId, businessName }) {
+export function AddToCart({ product, quantity, businessId, businessName, marketUnit }) {
   const { items, add, user } = useCart();
   if (product.stock_quantity < 1 || Number(product.price) <= 0 || product.private_preview) return null;
   const style = 'button button-small add-to-cart';
@@ -70,6 +70,6 @@ export function AddToCart({ product, quantity, businessId, businessName }) {
   const valid = Number.isInteger(amount) && amount > 0 && amount <= product.stock_quantity;
   return <button type="button" className={style} disabled={!valid} onClick={() => add({
     businessId, businessName, productId: product.id, name: product.name, price: product.price,
-    stock: product.stock_quantity, quantity: amount, unit: product.quantity_unit,
+    stock: product.stock_quantity, quantity: amount, unit: marketUnit,
   })}>{valid ? 'Add to cart' : `Select 1–${product.stock_quantity}`}</button>;
 }
