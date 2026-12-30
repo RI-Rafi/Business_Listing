@@ -6,6 +6,8 @@ import ShopImage from '../../../components/ShopImage.jsx';
 import { apiRequest } from '../../../api/http.js';
 import { trackBusinessImpressions, trackShopClick } from '../../../api/analytics.js';
 
+// Map search uses GET /api/businesses. Keep these filter names in sync with listSchema
+// in server/src/modules/businesses/business.routes.js and findBusinesses in business.repository.js.
 const emptyFilters = { search: '', category: '', area: '', minPrice: '', maxPrice: '' };
 
 function enableShopHover(marker) {
@@ -35,6 +37,7 @@ function enableShopHover(marker) {
 }
 
 export default function MapPage() {
+  // The inputs edit filters locally. The URL holds the submitted search and any shared business ID.
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('business');
   const [filters, setFilters] = useState(emptyFilters);
@@ -49,10 +52,13 @@ export default function MapPage() {
 
   // 1. Create the map once
   useEffect(() => {
-    const map = L.map(mapDiv.current).setView(DHAKA_CENTER, 12);
+    // mapDiv is the HTML container. Keep the Leaflet map in mapRef and replace only its marker layer.
+    // Zoom 12 is the initial view. The results effect below can change it once the API responds.
+    const map = L.map(mapDiv.current).setView(DHAKA_CENTER, 12); ///Change for map zoom **
     addBusinessMapTiles(map);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    // GET /api/businesses/filters → business.controller.js → getFilterOptions returns categories and areas.
     apiRequest('/businesses/filters').then(setOptions).catch((e) => setError(e.message));
     const resize = new ResizeObserver(() => map.invalidateSize({ animate: false }));
     resize.observe(mapDiv.current);
@@ -60,6 +66,7 @@ export default function MapPage() {
   }, []);
 
   useEffect(() => {
+    // 2. A new URL starts a new search. Cleanup aborts the old request so late results cannot replace this search.
     const controller = new AbortController();
     const values = Object.fromEntries(Object.keys(emptyFilters).map(key => [key, params.get(key) || '']));
     setFilters(values);
@@ -69,7 +76,9 @@ export default function MapPage() {
     async function load() {
       try {
         const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value !== ''));
+        // This page asks for up to 50 businesses. The server allows 1–100 per request.
         query.set('limit', '50');
+        // client/src/api/http.js adds the API base URL. listBusinesses returns { data: [...] } from PostgreSQL.
         const { data } = await apiRequest('/businesses?' + query, { signal: controller.signal });
         if (controller.signal.aborted) return;
         let items = data;
@@ -100,6 +109,7 @@ export default function MapPage() {
   function search(event) {
     event.preventDefault();
     setMoreFilters(false);
+    // Updating the URL triggers the search effect above. Skip empty fields so an unused price stays unset.
     setParams(Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')));
   }
 
@@ -109,9 +119,11 @@ export default function MapPage() {
     layer.clearLayers();
     const points = [];
     let selectedMarker;
+    // A result without both coordinates can still have a card below. Zero is a valid coordinate.
     businesses.filter((b) => b.latitude != null && b.longitude != null).forEach((b) => {
       const box = document.createElement('div');
       const title = document.createElement('strong');
+      // Leaflet accepts a DOM node for the popup. textContent treats a shop name as plain text.
       title.textContent = b.name;
       const link = document.createElement('a');
       link.href = `/businesses/${b.id}`;
@@ -126,18 +138,23 @@ export default function MapPage() {
         box.append(line);
       }
       box.append(link);
+      // PostgreSQL NUMERIC columns can arrive as strings. Leaflet needs [latitude, longitude].
+      // See database/migrations/001_initial_schema.sql for the pin and 003_business_area.sql for the area.
       const point = [Number(b.latitude), Number(b.longitude)];
       points.push(point);
-      const marker = L.circleMarker(point, { radius: 9, color: '#0a7d4f', fillOpacity: 0.8 })
+      // radius is in screen pixels. This style applies to shop markers, independent of the owner's draggable pin.
+      const marker = L.circleMarker(point, { radius: 9, color: '#0a7d4f', fillOpacity: 0.8 }) ///Marker size ***
         .bindPopup(box)
         .addTo(layer);
       if (window.matchMedia('(any-hover: hover)').matches) enableShopHover(marker);
       if (b.id === selectedId) selectedMarker = marker;
     });
     if (selectedMarker) {
+      // “See on map” targets one business at this exact zoom and opens its popup.
       mapRef.current.setView(selectedMarker.getLatLng(), 15, { animate: false });
       selectedMarker.openPopup();
     } else if (points.length) {
+      // For ordinary searches Leaflet fits all pins. maxZoom caps how close it can zoom, even for one pin.
       mapRef.current.fitBounds(points, { padding: [24, 24], maxZoom: 15 });
     }
   }, [businesses, selectedId]);
@@ -170,6 +187,7 @@ export default function MapPage() {
         <button type="button" className="category-tab" onClick={reset}>Clear filters</button></div>
       </form>
 
+      {/* Change the visitor map height in client/src/styles/global.css under .map-box. */}
       <div ref={mapDiv} className="map-box" />
       </div>
 

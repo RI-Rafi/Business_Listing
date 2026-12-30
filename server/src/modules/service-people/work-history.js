@@ -29,6 +29,7 @@ export async function changeDuty(req, res) {
   res.json(result.rows[0]);
 }
 
+// The worker may change only their own accepted assignment. history_public starts false in 020_service_history.sql.
 export async function setVisibility(req, res) {
   const result = await query(
     `UPDATE business_service_people SET history_public=$1
@@ -61,6 +62,7 @@ export async function setFormerVisibility(req, res) {
   res.json({ history_public: true, experience_id: rows[0].id });
 }
 
+// Card ratings use this worker's sessions at one shop. Skip unrated sessions and round the mean to one decimal.
 function ratingSummary(sessions = []) {
   const scores = sessions.filter(row => row.rating != null);
   const count = scores.length;
@@ -68,6 +70,7 @@ function ratingSummary(sessions = []) {
   return { count, average: count ? Math.round(total * 10 / count) / 10 : null };
 }
 
+// The experience ID must exist in public_service_histories (026_public_work_history.sql). An unshared link returns 404.
 export async function publicExperience(req, res) {
   // Only completed work, with no salary, contact, customer or shift details.
   const { rows } = await query(
@@ -82,6 +85,7 @@ export async function publicExperience(req, res) {
   );
   if (!rows.length) return res.status(404).json({ message: 'This service history is private or unavailable.' });
   const { name, user_id, business, role } = rows[0];
+  // Count customer services as jobs. Total time also includes completed store and selling shifts.
   const jobs = rows.filter(r => r.work_type === 'service').map(r => ({
     date: localDate(r.started_at), role: r.service_name || role, seconds: r.seconds,
   }));
@@ -127,6 +131,7 @@ async function records(id, owner, ownerId) {
     const now = person.as_of;
     const work = workThrough(sessions ?? [], person, now);
     const role = person.role || sessions?.[0]?.service_name || 'Service person';
+    // ExperienceCard.jsx displays finished work. The personal dashboard can also show time from a running shift.
     const finishedSeconds = work.reduce((sum, row) =>
       row.active ? sum : sum + (row.worked_seconds ?? row.worked_minutes * 60), 0);
     const receipts = payments.filter(p => p.worker_id === person.user_id && p.business_id === person.business_id);

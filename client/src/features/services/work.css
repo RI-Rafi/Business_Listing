@@ -145,6 +145,7 @@
 .work-privacy input { accent-color: var(--blue); }
 .work-privacy a { display: inline-block; margin-top: .5rem; }
 .experience-card { display: block; border-radius: 1rem; overflow: hidden; box-shadow: 0 8px 20px #102e5914; }
+/* This sizes the preview. drawExperience.js sets the actual PNG dimensions and draws its text and QR code. */
 .experience-card canvas { display: block; width: 100%; height: auto; }
 .experience-card + .work-actions .text-link { font-size: .91rem; background: none; border: 0; padding: .35rem 0; cursor: pointer; }
 .experience-card + .work-actions .text-link:hover { text-decoration: underline; }

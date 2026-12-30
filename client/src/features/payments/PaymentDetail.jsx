@@ -31,6 +31,7 @@ export default function PaymentDetail() {
     setChecking(true);
     setNotice('');
     try {
+      // Check a pending attempt through server/src/modules/payments/sandbox.routes.js if the browser return was interrupted.
       const result = await apiRequest(`/payments/${payment.id}/check`, { method: 'POST' });
       if (result.status === 'pending') setNotice('Still awaiting verification. Try again after finishing checkout.');
       else setRevision(value => value + 1);
@@ -44,9 +45,11 @@ export default function PaymentDetail() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
+    // The result URL supplies an ID. GET /api/payments/:id/invoice reads the saved status for this customer.
     apiRequest(`/payments/${encodeURIComponent(id)}/invoice`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return;
+        // Consume the matching attempt once so refreshing a paid invoice cannot remove the same cart items twice.
         if (sessionStorage.getItem('listing-gateway-attempt') === data.id && data.status === 'paid') {
           sessionStorage.removeItem('listing-gateway-attempt');
           removePurchased(data.items);

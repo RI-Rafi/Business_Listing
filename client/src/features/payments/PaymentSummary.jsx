@@ -12,6 +12,7 @@ export function methodLabel(payment) {
   return payment.fulfillment === 'pickup' ? 'Cash on pickup' : 'Cash on delivery';
 }
 
+// Order status tracks fulfillment. A confirmed cash order can still have a pending payment.
 export function orderLabel(payment) {
   if (payment.order_status === 'delivered') return payment.fulfillment === 'pickup' ? 'Picked up' : 'Delivered';
   if (payment.order_status === 'pending') return payment.status === 'paid' ? 'Stock review' : 'Awaiting payment';
@@ -39,6 +40,7 @@ export function PaymentStatus({ payment }) {
   </span>;
 }
 
+// ***Display amounts already calculated in server/src/modules/payments/constants.js. Change fees there for both quote and checkout.
 export default function PaymentSummary({ payment }) {
   const rate = payment.rate?.toLocaleString('en-US', { style: 'percent', maximumFractionDigits: 2 });
   return (

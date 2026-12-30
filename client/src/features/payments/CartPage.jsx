@@ -6,6 +6,7 @@ import { money } from './PaymentSummary.jsx';
 export default function CartPage() {
   const { items, setQuantity, remove } = useCart();
   const [emptyInput, setEmptyInput] = useState(null);
+  // CheckoutPage.jsx requests a separate quote per shop. The cart subtotal uses saved prices and excludes fees.
   const shops = [...new Set(items.map(item => item.businessId))];
 
   return <section className="payment-page">

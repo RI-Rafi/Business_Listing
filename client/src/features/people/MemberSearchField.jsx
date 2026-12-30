@@ -39,6 +39,7 @@ export default function MemberSearchField({ business, term, matches, onChange, o
     onSelect(item);
   }
 
+  // The active index tracks keyboard focus. Enter chooses a suggestion and Escape dismisses the list.
   function handleKey(event) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Tab') close();
@@ -61,6 +62,7 @@ export default function MemberSearchField({ business, term, matches, onChange, o
   return <>
     <label htmlFor="people-query">{business ? 'Business name' : 'Search members by name, full email, ID or profile link'}</label>
     <div className="people-query" ref={field}>
+      {/* PeoplePage.jsx handles the search delay and request. These input limits also apply to a manual form submission. */}
       <input id="people-query" type="search" role="combobox" autoComplete="off" aria-autocomplete="list"
         aria-expanded={expanded} aria-controls={expanded ? 'people-suggestions' : undefined}
         aria-activedescendant={expanded && active >= 0 ? 'people-option-' + active : undefined}

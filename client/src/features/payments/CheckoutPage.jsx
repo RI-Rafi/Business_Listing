@@ -8,6 +8,7 @@ import PaymentSummary, { money } from './PaymentSummary.jsx';
 export default function CheckoutPage({ user }) {
   const { businessId } = useParams();
   const { items: cart, removePurchased } = useCart();
+  // Only send the selected shop's product IDs and quantities. The server looks up current prices and stock.
   const items = useMemo(() => cart.filter(item => item.businessId === businessId)
     .map(({ productId, quantity }) => ({ productId, quantity })), [cart, businessId]);
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export default function CheckoutPage({ user }) {
   const [submitting, setSubmitting] = useState(false);
   const form = useRef(null);
   const dialog = useRef(null);
+  // The quote supplies the online option (sslcommerz, demo or unavailable). Cash on delivery uses cod.
   const method = online ? quote?.onlineMode : 'cod';
   const ready = quote && (!online || (method && !quote.onlineUnavailable));
 
@@ -26,6 +28,8 @@ export default function CheckoutPage({ user }) {
     const controller = new AbortController();
     setError('');
     setQuote(null);
+    // POST /api/payments/quote previews the bill without creating an order.
+    // Follow server/src/modules/payments/payments.routes.js → payments.service.js → calculateTotals in constants.js.
     apiRequest('/payments/quote', {
       method: 'POST', body: JSON.stringify({ items }), signal: controller.signal,
     }).then(data => {
@@ -41,10 +45,13 @@ export default function CheckoutPage({ user }) {
     setSubmitting(true);
     setError('');
     try {
+      // expectedTotal is the price the customer reviewed. createOrder recalculates it and returns 409 if it changed.
+      // See database/migrations/001_initial_schema.sql (orders, order_items) and 018_transactions.sql + 019_cart_delivery.sql.
       const result = await apiRequest('/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ ...delivery, items, method, demo, expectedTotal: quote.total }),
       });
+      // sslcommerz.js opens a hosted session. PaymentDetail.jsx uses this ID to clear purchased items after verification.
       if (result.gatewayUrl) {
         sessionStorage.setItem('listing-gateway-attempt', result.id);
         window.location.assign(result.gatewayUrl);

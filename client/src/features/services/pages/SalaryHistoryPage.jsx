@@ -18,6 +18,8 @@ export default function SalaryHistoryPage() {
     const { signal } = controller;
     setLoading(true);
     setError('');
+    // GET /api/payments/salary/mine → server/src/modules/service-people/salary.js → paymentHistory.
+    // The employee sees completed receipts from salary_payments and salary_demos for their own account.
     apiRequest('/payments/salary/mine', { signal })
       .then(({ data }) => {
         if (signal.aborted) return;

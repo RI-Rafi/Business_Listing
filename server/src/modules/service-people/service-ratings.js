@@ -5,6 +5,7 @@ export async function receivedServices(req, res) {
   // A service timer can finish even while the worker and shop are offline.
   await finishExpired('customer_id', req.user.sub);
   const { rows } = await query(
+    // Match the session to the signed-in customer, so a worker cannot review their own service.
     `SELECT w.id, w.service_name, w.ended_at, w.rating, b.name AS business,
             u.full_name AS worker, u.id AS worker_id
        FROM service_person_work_sessions w
@@ -27,6 +28,7 @@ export async function rateService(req, res) {
       RETURNING id, rating`,
     [req.params.id, req.user.sub, req.validated.body.rating],
   );
+  // Zero updated rows means the session was already rated or ineligible. Return 409 without exposing another customer's record.
   if (!rows.length) return res.status(409).json({ message: 'This service is unavailable or already rated. Refresh to see your services.' });
   res.json(rows[0]);
 }

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { apiRequest } from '../../../api/http.js';
 import './service-rating.css';
 
+// The profile, directory and canvas reuse this format. The API supplies the average and the number of ratings.
 export function scoreLabel(ratings) {
   return ratings?.count ? `${ratings.average.toFixed(1)} / 5` : 'No ratings yet';
 }
@@ -25,9 +26,12 @@ export function RateService({ service, onRated }) {
     setSaving(true);
     setError('');
     try {
+      // POST /api/service-people/sessions/:id/rating → server/src/modules/service-people/service-people.routes.js
+      // → rateService in service-ratings.js. database/migrations/025_service_ratings.sql adds rating to the completed session.
       const result = await apiRequest(`/service-people/sessions/${service.id}/rating`, {
         method: 'POST', body: JSON.stringify({ rating: score }),
       });
+      // Show the saved score and reload the parent list so the same session no longer appears as unrated.
       setSaved(result.rating);
       onRated();
     } catch (err) { setError(err.message); }
@@ -40,6 +44,7 @@ export function RateService({ service, onRated }) {
   return <form className="rate-service" onSubmit={submit}>
     <fieldset disabled={saving}>
       <legend>Rate your service</legend>
+      {/* Each star is a radio input. The selected score goes to the server as a number from 1 to 5. */}
       {[1,2,3,4,5].map(n => <label key={n} className={score >= n ? 'filled' : ''}>
         <input type="radio" name={group} value={n} checked={score === n} onChange={() => setScore(n)}
           aria-label={n + ' out of 5'} />

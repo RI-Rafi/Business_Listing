@@ -8,7 +8,9 @@ import WorkControls from '../components/WorkControls.jsx';
 import AdvanceBookings from '../components/AdvanceBookings.jsx';
 
 function ReceivedServices() {
+  // GET /api/service-people/received → receivedServices in server/src/modules/service-people/service-ratings.js.
   const { people: services, load, loadError } = useServiceAvailability('/service-people/received', 30000);
+  // This is the initial number of received services displayed. Show more reveals additional rows already loaded.
   const [limit, setLimit] = useState(5);
   return <section className="work-panel received-services">
     <header>

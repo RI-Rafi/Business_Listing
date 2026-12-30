@@ -30,13 +30,17 @@
 .photo-dialog { box-sizing: border-box; width: min(72rem, 95vw); max-height: 94dvh; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--ink); background: var(--paper); }
 .photo-dialog::backdrop { background: rgb(12 21 34 / 78%); }
 .photo-dialog-heading { justify-content: space-between; }
-.photo-viewer { display: grid; gap: .75rem; }
-.photo-original, .photo-zoom-window { display: grid; place-items: center; min-width: 0; height: min(63dvh, 38rem); background: #f3f5f7; border-radius: .6rem; overflow: hidden; }
-.product-photo-gallery .photo-original img { width: auto; height: auto; max-width: 100%; max-height: min(63dvh, 38rem); border-radius: 0; }
-.photo-zoom-window { display: none; position: relative; }
+/* Zoom changes only the display. See magnify() in ProductPhotoGallery.jsx. */
+/* Backend → server/src/modules/businesses/product-photos.js serves the original through getProductPhoto. */
+/* Database → database/migrations/006_product_photos.sql defines image_data, which zoom leaves unchanged. */
+/* Narrow screens stack the two panes. Their shared height limits the original image too. */
+.photo-viewer { --pane-height: 30dvh; display: grid; gap: .75rem; }
+.photo-original, .photo-zoom-window { display: grid; place-items: center; min-width: 0; height: var(--pane-height); background: #f3f5f7; border-radius: .6rem; overflow: hidden; }
+.product-photo-gallery .photo-original img { width: auto; height: auto; max-width: 100%; max-height: var(--pane-height); border-radius: 0; cursor: zoom-in; }
+.photo-zoom-window { position: relative; }
+/* Anchor the zoomed image at the center. React translates it and the pane clips the overflow. */
 .product-photo-gallery .photo-zoom-window img { position: absolute; left: 50%; top: 50%; max-width: none; height: auto; border-radius: 0; pointer-events: none; }
-@media (min-width: 700px) and (any-hover: hover) {
-  .photo-viewer.with-magnifier { grid-template-columns: 1fr 1fr; }
-  .with-magnifier .photo-original img { cursor: zoom-in; }
-  .photo-zoom-window { display: grid; }
+/* Wider screens show both panes side by side. The fr values control their relative widths. */
+@media (min-width: 600px) {
+  .photo-viewer { --pane-height: min(63dvh, 38rem); grid-template-columns: 1fr 1fr; }
 }

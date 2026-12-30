@@ -17,6 +17,7 @@ function configuration() {
   if (!credentials.store_id || !credentials.store_passwd) return null;
   const shared = credentials.store_id.toLowerCase() === testbox.store_id;
   if (shared && !local) return null;
+  // The gateway needs a public server URL for IPN. Local testing uses a browser return or the Check status button.
   const origin = env.SERVER_PUBLIC_URL || (local && `http://${client.hostname}:${env.PORT}`);
   if (!origin || !URL.canParse(origin)) return null;
   const url = new URL(origin);
@@ -55,6 +56,7 @@ async function request(url, options) {
 
 async function openGateway(payment, path, details) {
   const { credentials, callbacks, ipn } = configuration();
+  // Orders return to /api/payments and wages to /api/payments/salary. Both share one sandbox session API.
   const callbackUrl = callbacks + path;
   const body = new URLSearchParams({
     ...credentials,
@@ -64,6 +66,7 @@ async function openGateway(payment, path, details) {
     ...(ipn && { ipn_url: callbackUrl + '/ipn' }),
     ...details,
   });
+  // Starting a session only produces a checkout URL. The payment stays pending until the server checks the result.
   const result = await request(sandbox + '/gwprocess/v4/api.php', { method: 'POST', body });
   const target = URL.canParse(result.GatewayPageURL) ? new URL(result.GatewayPageURL) : null;
   if (result.status !== 'SUCCESS' || target?.origin !== sandbox || target.username || target.password) {
@@ -109,6 +112,7 @@ export function startSalaryPayment(payment, owner, billing) {
   });
 }
 
+// Compare the validation API response to our saved transaction. A visit to /success alone cannot approve it.
 export function matchesPayment(result, payment, valId) {
   return ['VALID', 'VALIDATED'].includes(result.status)
     && result.val_id === valId

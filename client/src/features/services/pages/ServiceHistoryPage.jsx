@@ -30,11 +30,14 @@ function PersonalRecord({ person, onVisibilityChange }) {
     setBusy(true);
     setError('');
     try {
+      // PATCH under /api/service-people uses the assignment ID for current staff and the business ID for former staff.
+      // See server/src/modules/service-people/work-history.js and database/migrations/020_service_history.sql + 026_public_work_history.sql.
       const path = person.id ? `/service-people/${person.id}/visibility`
         : `/service-people/history/${person.business_id}/visibility`;
       const result = await apiRequest(path, {
         method: 'PATCH', body: JSON.stringify({ visible: !visible }),
       });
+      // Update this business only after the server accepts the change. The switch leaves ratings public.
       onVisibilityChange(person, result);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -139,6 +142,8 @@ export default function ServiceHistoryPage() {
   const location = useLocation();
   // A new receipt can arrive while the worker already has this page open.
   const receiptVisit = location.hash.startsWith('#salary-') ? location.key : '';
+  // service-people.routes.js selects the handler. An owner requests employees, a visitor requests one public experience,
+  // and a signed-in worker requests their own history from GET /api/service-people/history.
   const path = businessId ? '/businesses/' + businessId + '/employees'
     : id ? '/service-people/' + id + '/experience' : '/service-people/history';
   const [result, setResult] = useState(null);
@@ -176,6 +181,7 @@ export default function ServiceHistoryPage() {
   if (!result) return <p className="work-page" role="status">Loading service history…</p>;
   if (id) return <section className="work-page public-experience">
     <h1>Service experience</h1>
+    {/* The public endpoint returns a list of completed services. The card uses its count and total finished work time. */}
     <ExperienceCard person={{ ...result, jobs: result.jobs.length, finishedSeconds: result.seconds }} />
     <div className="work-panel"><h2>Completed services</h2>
       {!result.jobs.length && <p>No completed services yet.</p>}

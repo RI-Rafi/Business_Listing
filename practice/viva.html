@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Listing · Viva practice</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152d38;--muted:#536671;--line:#d7dfdf;--teal:#006856;--mint:#dff4e9;--navy:#102f3e}
+body{margin:0;background:#f4f6f5;color:var(--ink);font:16px/1.58 system-ui,"Segoe UI",sans-serif}
+header{background:var(--navy);color:white}
+.wrap{max-width:1120px;margin:auto;padding:0 30px}
+header .wrap,.row,nav,.navrow,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .wrap,.row,.navrow{justify-content:space-between}
+header .wrap{padding-block:17px}
+.brand{font-weight:730;letter-spacing:-.6px;font-size:20px}
+.brand b{display:inline-block;color:#143745;background:#a2f1c7;padding:3px 7px;border-radius:7px;font-size:16px;margin-right:10px}
+small,.note{color:var(--muted);font-size:14px}
+header small{color:#c5d9df}
+button,select{font:inherit;cursor:pointer;color:inherit}
+button{border:1px solid var(--line);border-radius:9px;background:white;padding:9px 15px;font-size:14px;font-weight:650}
+button:hover{border-color:#128572;background:#eaf7f1;color:var(--teal)}
+button.primary,button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+button.primary:hover{background:#06473e}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #dc8a19;outline-offset:3px}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(29px,4vw,42px);letter-spacing:-1.6px;line-height:1.14}
+h2{font-size:24px;line-height:1.3;letter-spacing:-.5px}
+h3{font-size:18px;line-height:1.33}
+p:last-child{margin-bottom:0}
+main{padding-bottom:45px}
+nav{margin:24px 0 28px;gap:7px}
+nav button{padding:8px 14px}
+.tag{display:block;font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:var(--teal);font-weight:780;margin-bottom:8px}
+.lead{font-size:17px;color:var(--muted);margin-bottom:20px}
+.layout{display:grid;grid-template-columns:218px 1fr;gap:28px;margin:25px 0 55px}
+aside{display:flex;flex-direction:column;gap:7px}
+aside button{text-align:left;border:0;padding:13px;background:transparent}
+aside button[aria-pressed=true]{background:var(--mint);color:#075343}
+aside .note{margin:16px 5px 0}
+article{min-width:0}
+.box,details{padding:22px 25px;background:white;border:1px solid var(--line);border-radius:15px;margin:0 0 14px;overflow-wrap:anywhere}
+.box p,details p{max-width:76ch}
+.hero{background:var(--navy);color:#fff;padding:27px;border:0}
+.hero p{font-size:18px;line-height:1.62}
+.hero .tag{color:#9be7cc}
+.step{display:grid;grid-template-columns:38px 1fr;gap:8px}
+.step>div{min-width:0}
+.num{font:700 14px/1.75 ui-monospace,Consolas,monospace;color:var(--teal)}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+a.file{font:13px/1.5 Consolas,monospace;color:#06594c;background:#ecf5f2;border-radius:5px;padding:4px 8px;overflow-wrap:anywhere;text-decoration:none}
+a.file:hover{text-decoration:underline}
+.tip{background:#fff5d9;border-radius:9px;padding:12px 15px;color:#5d4915;margin:15px 0;font-size:15px}
+pre{white-space:pre-wrap;word-break:break-word;font:14px/1.58 Consolas,monospace;padding:15px;background:#112f3b;color:#dbf9ef;border-radius:10px;overflow:auto}
+code{font-family:Consolas,monospace}
+small code{color:var(--teal)}
+summary{cursor:pointer;font-weight:680}
+details{padding:15px 20px}
+details[open] summary{margin-bottom:15px}
+details p{font-size:15px}
+.quiz{padding:26px}
+.quiz h2{margin:22px 0}
+.clock{font:700 18px Consolas,monospace;letter-spacing:1px}
+.answer{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+[hidden]{display:none!important}
+select{max-width:100%;padding:8px 10px;border:1px solid var(--line);background:white;border-radius:8px;font-size:14px}
+progress{width:100%;accent-color:var(--teal);height:8px}
+.mock li{margin:0 0 16px}
+.mock .links{margin:3px 0}
+.mock summary{font-size:14px;color:var(--teal)}
+.mock details{margin:8px 0;padding:8px 13px}
+@media(max-width:750px){.wrap{padding:0 15px}.layout{display:block;margin-top:18px}aside{flex-flow:row wrap;gap:4px;margin-bottom:15px}aside button,nav button{padding:8px 9px;font-size:13px}aside .note{display:none}.box{padding:17px}.step{grid-template-columns:25px 1fr}header .wrap{gap:4px}nav{margin-block:17px}.lead{font-size:15px}.hero p{font-size:16px}.quiz h2{font-size:21px}pre{font-size:13px}}
+</style>
+<header><div class="wrap"><div class="brand"><b>LL</b>Local Listing &nbsp; / &nbsp; Viva practice</div><small>CSE470 · samin_practice · c9d9668</small></div></header>
+<main class="wrap">
+<nav aria-label="Feature" id="topics"></nav>
+<div id="intro"></div>
+<div class="layout"><aside id="modes" aria-label="Practice modes"></aside><article id="page"></article></div>
+</main>
+<script>
+const files={
+  "apiApp": "server/src/app.js",
+  "validate": "server/src/middleware/validate.middleware.js",
+  "errors": "server/src/middleware/error.middleware.js",
+  "health": "server/src/modules/health/health.routes.js",
+  "migrate": "server/scripts/migrate.js",
+  "env": "server/src/config/env.js",
+  "pkg": "package.json",
+  "entry": "client/src/main.jsx",
+  "auth": "server/src/middleware/auth.middleware.js",
+  "http": "client/src/api/http.js",
+  "app": "client/src/App.jsx",
+  "router": "server/src/routes/index.js",
+  "map": "client/src/features/map-search/pages/MapPage.jsx",
+  "tiles": "client/src/features/map-search/business-map.js",
+  "link": "client/src/features/map-search/BusinessMapLink.jsx",
+  "pin": "client/src/features/listings/components/BusinessPinMap.jsx",
+  "picker": "client/src/features/listings/components/BusinessLocationPicker.jsx",
+  "gallery": "client/src/features/listings/components/ProductPhotoGallery.jsx",
+  "owner": "client/src/features/listings/components/OwnerProductManager.jsx",
+  "upload": "client/src/features/listings/components/ProductPhotoPicker.jsx",
+  "listings": "client/src/features/listings/pages/ListingsPage.jsx",
+  "detail": "client/src/features/listings/pages/BusinessDetailPage.jsx",
+  "website": "client/src/features/listings/pages/ShopWebsitePage.jsx",
+  "categories": "client/src/features/listed-categories/ListedCategories.jsx",
+  "market": "client/src/features/individual-listings/components/MarketInventory.jsx",
+  "checkout": "client/src/features/payments/CheckoutPage.jsx",
+  "summary": "client/src/features/payments/PaymentSummary.jsx",
+  "salaryUI": "client/src/features/services/pages/SalaryCheckoutPage.jsx",
+  "salaryPanel": "client/src/features/services/components/SalaryPayments.jsx",
+  "people": "client/src/features/people/PeoplePage.jsx",
+  "field": "client/src/features/people/MemberSearchField.jsx",
+  "card": "client/src/features/services/components/ExperienceCard.jsx",
+  "draw": "client/src/features/services/components/drawExperience.js",
+  "historyUI": "client/src/features/services/pages/ServiceHistoryPage.jsx",
+  "stars": "client/src/features/services/components/ServiceRating.jsx",
+  "bc": "server/src/modules/businesses/business.controller.js",
+  "repo": "server/src/modules/businesses/business.repository.js",
+  "photos": "server/src/modules/businesses/product-photos.js",
+  "geo": "server/src/modules/businesses/geocode.js",
+  "br": "server/src/modules/businesses/business.routes.js",
+  "pay": "server/src/modules/payments/payments.service.js",
+  "pr": "server/src/modules/payments/payments.routes.js",
+  "totals": "server/src/modules/payments/constants.js",
+  "sandbox": "server/src/modules/payments/sandbox.routes.js",
+  "ssl": "server/src/modules/payments/sslcommerz.js",
+  "users": "server/src/modules/users/users.routes.js",
+  "notify": "server/src/modules/notifications/notification.service.js",
+  "salary": "server/src/modules/service-people/salary.js",
+  "sr": "server/src/modules/service-people/salary.routes.js",
+  "work": "server/src/modules/service-people/work-report.js",
+  "ratings": "server/src/modules/service-people/service-ratings.js",
+  "history": "server/src/modules/service-people/work-history.js",
+  "services": "server/src/modules/service-people/service-people.routes.js",
+  "schema": "database/migrations/001_initial_schema.sql",
+  "dbphoto": "database/migrations/006_product_photos.sql",
+  "dbid": "database/migrations/007_product_photo_ids.sql",
+  "dbthumb": "database/migrations/008_listing_thumbnails.sql",
+  "tx": "database/migrations/018_transactions.sql",
+  "delivery": "database/migrations/019_cart_delivery.sql",
+  "view": "database/migrations/026_public_work_history.sql",
+  "dbstars": "database/migrations/025_service_ratings.sql",
+  "sessions": "database/migrations/009_service_person_statistics.sql"
+};
+const topics=[
+  {
+    "title": "Maps",
+    "slug": "Map",
+    "preview": "Save a pin, search shops and explain where every marker comes from.",
+    "pitch": "I used Leaflet to draw an interactive map. An owner can confirm a location from a draggable pin. Express checks the coordinate ranges and saves the pair in PostgreSQL. Visitors can filter active shops or open a particular one by ID. The map can still work when a place name lookup fails.",
+    "steps": [
+      [
+        "Pick a location",
+        "ListingsPage holds businessForm.location. BusinessLocationPicker lazy-loads the map. A click or drag changes draft. Use this location calls onConfirm, which updates the form. Saving the form sends { location: { lat, lng } }.",
+        "pin:25 picker:29 listings:365"
+      ],
+      [
+        "Save the shop",
+        "POST /api/businesses or PUT /api/businesses/:businessId requires authentication. validLocation checks finite numbers with |lat| ≤ 90 and |lng| ≤ 180. Dhaka address lookup may fill area. The coordinates come from the confirmed pin.",
+        "br:41 bc:84 bc:115 geo:6 schema:49"
+      ],
+      [
+        "Read the directory",
+        "The form sets URL parameters. A change triggers GET /api/businesses?area=Banani&limit=50. The server validates the query and sends {data}. GET /api/businesses/filters supplies categories and areas. Follow the URL through listBusinesses into findBusinesses.",
+        "map:62 br:12 bc:33 repo:16"
+      ],
+      [
+        "Draw the result",
+        "One effect creates the map, a second loads businesses, and a third clears and repopulates a layer group. A selected shop opens at zoom 15. Otherwise fitBounds frames all valid points. Each popup links to the shop.",
+        "tiles:6 map:51 map:109 map:131 link:3"
+      ]
+    ],
+    "q": [
+      [
+        "Did you use Google Maps for this map?",
+        "Leaflet manages the map, markers and events. A configured VITE_GEOAPIFY_KEY chooses Geoapify tiles. Without a key the code uses OpenStreetMap tiles. Google Maps is an external search link for shops that only have an address.",
+        "An invalid configured key does not automatically switch tile providers.",
+        "tiles:6 link:3"
+      ],
+      [
+        "Who knows my location and who knows the street name?",
+        "navigator.geolocation.watchPosition provides device coordinates. Geoapify reverse geocoding turns the chosen point into a display label. The server separately geocodes a Dhaka address to infer area. The saved point is still the chosen pin.",
+        "The server key and client key serve different purposes. A Vite client variable is visible in the browser.",
+        "pin:50 picker:5 geo:6 bc:115"
+      ],
+      [
+        "Why use both useRef and useState?",
+        "The map and layer are mutable Leaflet instances. Refs preserve their identity across renders. Filters, results and the draft pin affect JSX, so they live in state. Updating the ref alone does not request a render.",
+        "On unmount, disconnect ResizeObserver, remove the map and clear the picker’s geolocation watcher.",
+        "map:38 map:51 pin:69"
+      ],
+      [
+        "What happens if GPS permission is denied?",
+        "The user can tap the map. If there is a previous point and no marker yet, the failure handler places the saved point. Later device updates move the device dot without overriding a marker already placed.",
+        "On a successful first GPS fix, the current code may place the device point even if an initial point set the view. Inspect the !marker guard.",
+        "pin:38 pin:50"
+      ],
+      [
+        "Why can a shop have a price range of 50 to 250 but disappear for 100 to 200?",
+        "The SQL tests whether at least one active product price actually falls in the requested interval. A shop with only 50 and 250 has zero such products. The range displayed by MIN and MAX alone would give a false positive.",
+        "LEFT JOIN preserves shops with no products until a price condition requires a match. GROUP BY b.id gives one row per shop.",
+        "repo:16"
+      ],
+      [
+        "Why is a marker missing while the shop appears in the list?",
+        "First inspect the network response. The row might have a null coordinate or be outside the 50 results. Marker creation requires both coordinates. PostgreSQL NUMERIC values can arrive as strings, so the code converts them with Number.",
+        "Zero is a valid coordinate. A truthiness check would silently drop it. /map?business=ID fetches a selected shop separately if needed.",
+        "map:72 map:109 schema:49"
+      ],
+      [
+        "Why clear layers when React already rerenders?",
+        "The Leaflet layer owns its markers outside React’s JSX tree. clearLayers removes the previous set when results change. An AbortController separately prevents slow searches from replacing newer results.",
+        "Popup text uses textContent. Replacing that with raw HTML would interpret markup in shop names.",
+        "map:62 map:109"
+      ],
+      [
+        "What would you change for a city with 20,000 shops?",
+        "The current request caps the result set and does no distance ranking. I would fetch by visible map bounds on moveend, debounce requests, cancel stale responses, index the spatial search if needed and cluster crowded markers.",
+        "A larger limit alone increases network and rendering costs. Keep a selected shop reachable by its ID.",
+        "map:72 repo:16"
+      ]
+    ]
+  },
+  {
+    "title": "Inspect & photos",
+    "slug": "Inspect",
+    "preview": "Follow a file from the owner’s picker to a visitor’s download.",
+    "pitch": "I reused one inspection component across shop layouts. It loads photo metadata when opened, then displays the selected file. The owner uploads multipart files. The server decodes and validates them before saving bytes and identifiers in PostgreSQL. Thumbnails are generated separately so a download still returns the original.",
+    "steps": [
+      [
+        "Open one item",
+        "useItemInspection stores a selected product ID. InspectItemPhotos toggles that ID and conditionally mounts ProductPhotoGallery. Business detail, listed categories, market inventory and the website reuse these pieces.",
+        "gallery:38 detail:51 categories:24 market:94 website:16"
+      ],
+      [
+        "Upload or replace",
+        "OwnerProductManager builds FormData using repeated photos fields and a thumbnail reference. POST /api/businesses/:businessId/products creates an item. PUT adds /:productId for an edit. The browser supplies the multipart boundary.",
+        "owner:86 upload:4 http:36 br:44"
+      ],
+      [
+        "Validate and store",
+        "Multer holds up to three files in memory, each at most 8 MiB. Sharp checks the actual format and tries decoding with a 64 million pixel limit. A single transaction writes the item, deletions, free slots and thumbnail.",
+        "photos:6 photos:35 dbphoto:1 dbid:1 dbthumb:1"
+      ],
+      [
+        "View and download",
+        "GET /api/businesses/:businessId/products/:productId/photos returns metadata. Append /:position?id=UUID for bytes, &size=thumbnail for a WebP preview or &download=1 for an attachment. Private previews use an authenticated blob URL.",
+        "gallery:61 gallery:104 photos:96 photos:107"
+      ]
+    ],
+    "q": [
+      [
+        "Why does inspecting a product in one section close another one?",
+        "The parent passes the same inspection object to the sections. Each item compares inspection.selected with its product ID. Selecting a new ID makes the old comparison false. A separate useState per row would change that behavior.",
+        "Opening mounts the gallery. Closing it aborts pending requests and releases temporary object URLs.",
+        "gallery:38 gallery:61 detail:51"
+      ],
+      [
+        "Can I send an image by putting the File in JSON?",
+        "This route expects multipart/form-data. productFormData appends every binary file under photos. apiRequest avoids setting application/json for FormData so the browser includes the boundary. Multer parses those fields on Express.",
+        "If req.files is empty, check the network payload, the field name and the middleware order.",
+        "upload:4 http:36 br:44 photos:6"
+      ],
+      [
+        "Is accepting .png in the file picker enough?",
+        "The picker helps users choose. On the server Multer limits count and bytes, then Sharp inspects the input and attempts to decode it as JPEG, PNG or WebP. SQL also restricts type, byte length and slot number.",
+        "An oversized file gets 413 from the upload handler. An unreadable file gets 400.",
+        "photos:6 dbphoto:1"
+      ],
+      [
+        "Why store both position and a UUID?",
+        "A position gives order and can be reused. A UUID identifies that particular upload. If slot 1 is replaced, the old URL with its previous id no longer matches. The primary key is (product_id, position), and a unique index protects the UUID.",
+        "The API checks the UUID when provided. It also checks shop visibility and product membership independently.",
+        "dbphoto:1 dbid:1 photos:107"
+      ],
+      [
+        "How can there be three photos but just one cover?",
+        "The slot range and composite key allow at most three rows. A partial unique index permits at most one is_thumbnail=true row per product. product_thumbnail orders by the thumbnail flag and then position, so a fallback exists even if no flag is set.",
+        "If there are no photos the function has no row to return. The gallery shows its empty state.",
+        "dbthumb:1 gallery:85"
+      ],
+      [
+        "How do download, thumbnail and magnification differ?",
+        "The thumbnail path rotates and resizes inside 480 × 300 and encodes WebP. Download uses res.attachment and original bytes. Magnification uses the pointer’s percentage inside the image rectangle and scales display width by 2.5.",
+        "On the practice branch you can hover or tap the enlarged photo. Below 600px the zoom pane sits underneath it. The original GitHub revision only supported hover on wide screens.",
+        "photos:116 gallery:104 gallery:136"
+      ],
+      [
+        "Can a visitor guess a pending shop’s photo URL?",
+        "The image query joins photos, active products and businesses and applies visibleShopSql. A pending shop needs its owner or the designated active administrator. The client fetches private previews with authentication and releases the blob URL during cleanup.",
+        "Private previews are marked private, no-store. Knowing an ID alone grants no special access.",
+        "repo:6 photos:96 gallery:7"
+      ],
+      [
+        "What if the owner deletes a photo while an old edit form is open?",
+        "Removal is scoped by product ID and the submitted photo IDs. The server compares the number deleted against the requested count and reports a conflict if they differ. It rolls back the item edit too.",
+        "A transaction uses one checked-out database client for BEGIN, the item changes, COMMIT or ROLLBACK, then release.",
+        "photos:35 photos:50"
+      ]
+    ]
+  },
+  {
+    "title": "Payments & salary",
+    "slug": "Payments",
+    "preview": "Trace checkout, handle duplicate callbacks and distinguish simulations from wages.",
+    "pitch": "Express recalculates the price and saves an order with a payment attempt. Cash and online checkout follow different paths. For SSLCommerz, I verify the sandbox result on the server before updating stock. Salary reuses gateway verification with separate records so a simulation cannot settle real wages.",
+    "steps": [
+      [
+        "Quote the cart",
+        "CheckoutPage posts items to /api/payments/quote. readCart checks the buyer, shop, products and stock. calculateTotals works in integer poisha. POST /api/payments/checkout recalculates and compares expectedTotal when supplied.",
+        "checkout:29 totals:5 pay:13 pr:40"
+      ],
+      [
+        "Persist the attempt",
+        "createOrder writes orders, order_items and transactions in one database transaction. For cod, confirmOrder runs immediately. For sslcommerz the pending attempt is committed before opening the gateway.",
+        "pay:49 pay:95 pr:40 tx:1 delivery:1"
+      ],
+      [
+        "Verify and settle",
+        "React follows gatewayUrl. Browser return, IPN and manual status checks converge on reconcile. verifyPayment calls the sandbox validator. Only the pending row that changes to paid proceeds to confirmOrder.",
+        "checkout:44 sandbox:16 ssl:112 pay:190 pr:107"
+      ],
+      [
+        "Trace salary separately",
+        "POST /api/payments/salary/quote fixes the review time. POST /api/payments/salary checks the owner and recalculates. Cash settles actual wages. Verified sandbox attempts are simulated. PUT /api/payments/salary/test-balance only changes the test balance.",
+        "salaryUI:21 sr:34 salary:16 salary:181 salary:240"
+      ]
+    ],
+    "q": [
+      [
+        "Two items cost ৳50 each. What is the total and where is it calculated?",
+        "10000 poisha × 0.02 gives 200 poisha. Add delivery once at 6000 poisha for 16200 poisha, or ৳162.00. calculateTotals returns fixed two-decimal strings. Quote and checkout reach it through readCart.",
+        "Round once on the whole shop subtotal. Delivery is excluded from the service charge.",
+        "totals:1 pay:13 summary:42"
+      ],
+      [
+        "What if someone edits the price in the browser?",
+        "readCart reads unit prices from PostgreSQL and checks one shop, quantities and ownership. createOrder repeats the checks with row locks and rejects a changed expected total with 409 when supplied.",
+        "Invoices preserve previous prices because order_items stores names and unit prices and transactions stores fees and totals.",
+        "pay:13 pay:49 pr:107"
+      ],
+      [
+        "When is the order created?",
+        "Pending order, line items and attempt already exist before the browser leaves. The reference lets us reconcile later. Success confirms the order if stock is available. Failed or cancelled online attempts leave stock intact.",
+        "Distinguish a database transaction, an atomic operation, from the application table transactions, a set of payment records.",
+        "pay:49 pr:40 pay:203"
+      ],
+      [
+        "Why is a success redirect insufficient?",
+        "The return supplies a reference. verifyPayment makes a separate server request. matchesPayment checks VALID or VALIDATED, val_id, tran_id, currency and optional currency_type, amount format and value, and zero risk with missing risk treated as zero.",
+        "A browser can open a success page independently. A mismatched validation leaves a pending payment unconfirmed.",
+        "ssl:112 sandbox:16"
+      ],
+      [
+        "What if IPN and the browser return arrive together?",
+        "IPN is a server notification. Either path may verify. UPDATE transactions ... WHERE id=$1 AND status='pending' RETURNING * lets just one change the row. Only the winner calls confirmOrder, deducts inventory and writes notifications.",
+        "This is idempotency for one attempt. Separate checkout attempts are a different problem. A partial unique index limits paid transactions per order.",
+        "pay:190 tx:25 notify:56"
+      ],
+      [
+        "What if the last unit sells during online checkout?",
+        "The gateway call happens after releasing the initial locks. confirmOrder locks products again and checks every line. After valid payment with insufficient stock, payment stays paid, the order stays pending, no stock changes and both sides receive a warning.",
+        "There is no automatic refund in this path. Join orders and transactions to identify this case.",
+        "pay:95 pay:125"
+      ],
+      [
+        "Compare cash, sandbox and offline demo.",
+        "Cash confirms the order and deducts stock immediately. Payment stays pending until the owner records delivery. A verified sandbox order is marked paid without a real transfer. A successful offline demo is simulated.",
+        "Even a simulation can change stock and send notifications. Use the practice lab for the exam drills.",
+        "pay:49 pay:146 ssl:34"
+      ],
+      [
+        "What if the browser closes at checkout?",
+        "POST /api/payments/:id/check authorizes the user and queries the transaction reference. A discovered validation ID still goes through verification. Ambiguous results stay pending.",
+        "Localhost cannot receive an external IPN directly. A configured public API origin enables it. Salary reuses the router under /salary.",
+        "sandbox:16 ssl:134 sr:68"
+      ],
+      [
+        "Earnings are ৳360, cash paid is ৳120 and tests covered earnings through ৳360. What remains?",
+        "salaryBalance tracks cash paid and the highest earnings snapshot tested. Cash due is 360 − 120 = ৳240. Online due is max(0, 360 − max(120,360)) = 0. Another ৳60 of work makes cash due ৳300 and online due ৳60.",
+        "A green test badge can say Paid. A sandbox salary is stored as simulated. custom_demo rows do not change wages.",
+        "salary:16 salaryUI:31 salaryPanel:10"
+      ],
+      [
+        "How can an owner pay during a shift?",
+        "work-report splits work at Dhaka midnight and uses the saved rate. Review takes a through timestamp. Confirmation locks and rechecks expectedEarned, expectedAmount and testId against that snapshot. Later work creates another balance.",
+        "Setting a custom amount alone creates no payment. Successful custom payments are stored in salary_demos.",
+        "work:1 salary:126 salary:181 sr:34"
+      ],
+      [
+        "How do you protect invoices and avoid false notifications?",
+        "requireAuth establishes the user. The personal invoice query filters by customer_id. Delivery checks the owner. withNotificationTransaction saves notifications inside the same transaction and publishes updates after commit.",
+        "Another customer’s invoice returns 404 even if the requester has a valid session.",
+        "auth:3 pr:107 pay:146 notify:56"
+      ]
+    ]
+  },
+  {
+    "title": "People, cards & ratings",
+    "slug": "People",
+    "preview": "Explain live suggestions, work visibility, QR codes and one-time ratings.",
+    "pitch": "I built live search for people and businesses. Business search joins completed work with the worker’s publication choice. Profiles show overall ratings and experience cards show one business. Only the customer of a completed service can submit a score. The card is drawn locally and its QR opens a public profile.",
+    "steps": [
+      [
+        "Find a member",
+        "Directory waits 220 ms after typing. searchMembers posts the term, mode and filters to /api/users/search. Signed-in search lists active users. Selecting someone opens /people/:id, which reads public GET /api/users/:id.",
+        "people:67 people:96 field:39 users:26 users:89"
+      ],
+      [
+        "Search by work",
+        "Suggestions identify a particular shop by UUID. The query joins public_service_histories to active shops and completed sessions on worker and business. It groups by worker and attaches matching experiences.",
+        "users:42 users:54 view:21 history:71"
+      ],
+      [
+        "Record a score",
+        "RateService submits {rating: 4} to POST /api/service-people/sessions/:id/rating. The ID identifies completed work. requireAuth supplies the customer. Zod validates the number. One conditional UPDATE returns the saved rating.",
+        "stars:15 services:11 ratings:20 dbstars:1"
+      ],
+      [
+        "Render and share",
+        "ServiceHistoryPage supplies the worker’s summary. ExperienceCard uses a canvas ref and useLayoutEffect. drawExperience paints text, ratings and QR modules. Export creates a PNG blob. The link and QR point to /people/<user_id>.",
+        "historyUI:1 card:7 draw:6 draw:93"
+      ]
+    ],
+    "q": [
+      [
+        "What if I type A, As, Ash, Asha quickly?",
+        "One character is below the threshold. Each edit clears the previous timer and aborts an older request. After a 220 ms pause, current matches appear. A signal check prevents stale state updates.",
+        "Debouncing reduces requests. Aborting handles requests already started. Submit and date changes run immediately.",
+        "people:91 people:96 field:39"
+      ],
+      [
+        "Why use POST for a search?",
+        "An email in a JSON body stays out of URL history and common path logs. Search requires a session, uses bound parameters, returns public fields and sets private, no-store.",
+        "POST alone does not make data secret. Partial names are allowed, emails must match fully ignoring case and ID prefixes require four characters.",
+        "users:26 users:89 http:36"
+      ],
+      [
+        "Explain the numbers five, twenty and twenty-one.",
+        "Person suggestions use the first five results. Business suggestions use SQL LIMIT 5. Full results request 21 rows, return 20 and use the extra row to decide whether to show more.",
+        "New filters reset pagination. Stable ordering helps but OFFSET can drift if rows change.",
+        "people:93 users:26 users:89"
+      ],
+      [
+        "Why does a business appear with no workers?",
+        "Suggestions search active shops. Workers separately need public experience, active accounts and completed work overlapping the dates. Choosing a specific branch narrows by businessId.",
+        "A current employee might have no completed work. A former worker can explicitly share again.",
+        "users:42 users:54 view:21"
+      ],
+      [
+        "A shift ran from 23:45 to 00:15. Which day finds it?",
+        "Both Dhaka days. Start is inclusive midnight and end is midnight after the final selected day. Overlap uses ended_at > since and started_at < until.",
+        "A shift ending at midnight excludes the next day. Subtracting one microsecond places the last work date on the correct day.",
+        "users:54"
+      ],
+      [
+        "Why join on both user and shop?",
+        "A worker can share only one of two shops. Joining on user alone could attribute private work to a public shop. Group by worker and experience first, then json_agg builds one result per person.",
+        "Hiding rows only in React would still transmit private data. The view and query limit disclosure before JSON is created.",
+        "users:54 view:21"
+      ],
+      [
+        "Two tabs submit different ratings for one service. Who wins?",
+        "Only the first conditional UPDATE succeeds. It requires the authenticated original customer, a different worker, a completed service and rating IS NULL. A repeat gets 409.",
+        "Zod rejects an invalid score with 400. No session gets 401. The database CHECK limits score and type. The UPDATE enforces ownership and one submission.",
+        "services:11 ratings:20 dbstars:1"
+      ],
+      [
+        "Which table stores this review?",
+        "A nullable rating belongs to service_person_work_sessions. A given completed service has at most one numeric score. The reviews table in the initial schema serves a different purpose.",
+        "NULL means unrated. AVG ignores it. No ratings yet is different from zero stars.",
+        "schema:121 dbstars:1 users:97 stars:5"
+      ],
+      [
+        "Why does hiding work leave the average unchanged?",
+        "The public overall rating includes the worker’s scores across businesses. Experience links use the public view. A single business card computes ratings from that shop’s sessions.",
+        "In the lab Asha has 5 at public East and 3 at private West. Her profile shows 4.0 from two ratings. East shows 5.0.",
+        "users:97 history:64 view:21"
+      ],
+      [
+        "How is former worker privacy enforced?",
+        "The view combines accepted public seats with explicit former shares. Former visibility requires work and excludes currently accepted seats. An acceptance trigger deletes the previous share for that worker and shop.",
+        "The share table is unique on (user_id, business_id). Sharing after leaving is a fresh decision.",
+        "view:5 view:13 view:21"
+      ],
+      [
+        "How does the QR work? Why might it fail on a phone?",
+        "qrcode-generator encodes the profile URL with automatic sizing and M error correction. drawExperience paints dark cells on the canvas. A phone can decode the URL, but localhost points back to that phone.",
+        "The QR contains a URL. The live profile can change. A downloaded PNG keeps its old pixels.",
+        "card:7 draw:6"
+      ],
+      [
+        "Why does editing CSS leave a downloaded card unchanged?",
+        "CSS affects the preview layout. drawExperience paints the exported pixels using canvas. toBlob creates the PNG, then the app shares a File if supported or downloads through an object URL.",
+        "Keep the accessible label in sync. Exclude wages, customer identities and precise shift times from any card.",
+        "draw:24 card:18 card:46"
+      ]
+    ]
+  }
+];
+const tasks=[
+  [
+    [
+      "Frontend",
+      4,
+      "Make verified pins stand out",
+      "Show verified shops in blue with radius 12. Keep other shops green with radius 9. Preserve the existing popup, hover and focus behavior.",
+      "The response already includes is_verified. Find the single circleMarker call for search results.",
+      "Replace the options object passed to L.circleMarker. Leave the point, bindPopup and addTo calls in place.",
+      "{\n  radius: b.is_verified ? 12 : 9,\n  color: b.is_verified ? '#195aba' : '#0a7d4f',\n  fillOpacity: 0.8\n}",
+      "Compare two shops in /map. Filter and clear. Open a deep link and check the popup. Explain why this change needs no migration.",
+      "map:131 repo:21"
+    ],
+    [
+      "Full stack",
+      14,
+      "Add a Verified only filter",
+      "Add a checkbox on /map. Send verifiedOnly=true when checked. For the API allow true, false or omission and reject other strings with 400. Filter before pagination.",
+      "The URL is the committed filter state. emptyFilters controls which keys reload. Use the ninth SQL parameter, after userId.",
+      "Add verifiedOnly: '' to emptyFilters. Put this checkbox in the form. Extend listSchema.query, destructure verifiedOnly in findBusinesses and add the condition to WHERE before GROUP BY. Pass a boolean as the final value. The DB already has is_verified. Keep direct shop links as a separate path.",
+      "<label><input type=\"checkbox\"\n  checked={filters.verifiedOnly === 'true'}\n  onChange={e => change('verifiedOnly', e.target.checked ? 'true' : '')} />\n  Verified only</label>\n\n// listSchema.query\nverifiedOnly: z.enum(['true','false']).optional(),\n\n// findBusinesses, before GROUP BY\nAND (NOT $9::boolean OR b.is_verified)\n\n// End of parameter array\nlimit, offset, userId, verifiedOnly === 'true']",
+      "Test true, false, an invalid value and a conflicting area. Reload the filtered URL and clear it. The lab checks the API. Check the checkbox yourself.",
+      "map:9 map:62 br:12 repo:16",
+      "map"
+    ],
+    [
+      "Debugging",
+      6,
+      "Keep a saved pin when GPS succeeds",
+      "When adjusting a saved pin, the blue dot may follow GPS, but the draggable pin must initially remain at the old point.",
+      "start currently sets the camera. Inspect the first GPS callback’s !marker condition.",
+      "Place the existing point immediately after defining place and before starting the watcher. The existing !marker guards will then leave it alone.",
+      "if (start) place(start);\nmap.on('click', event => place(event.latlng));",
+      "Use an existing shop far from the device location. Test Allow and Deny, then a new shop with no stored location. Drag, confirm and cancel before saving.",
+      "pin:17 pin:25 pin:50"
+    ]
+  ],
+  [
+    [
+      "Frontend",
+      4,
+      "Show Close photos when expanded",
+      "Change the button text in all shops. Keep one item open and support the empty gallery.",
+      "The component already calculates open. Avoid introducing another state variable.",
+      "Replace the literal button label inside InspectItemPhotos with a JSX expression and retain the existing click handler and aria-expanded.",
+      "{open ? 'Close photos' : 'Inspect item'}",
+      "Open A, open B, close B and repeat in a listed category. Inspect a product with no photos. Check the accessible expanded state.",
+      "gallery:49 categories:24 market:94"
+    ],
+    [
+      "Backend",
+      6,
+      "Reduce thumbnail bandwidth",
+      "Return WebP previews within 240 × 150 instead of 480 × 300. Preserve the original download and prevent upscaling.",
+      "Trace size=thumbnail. A CSS resize still downloads the larger file.",
+      "Change only the Sharp resize inside getProductPhoto. Keep rotate, fit, withoutEnlargement and the separate download branch. Test with browser caching disabled or use a versioned thumbnail URL after changing the format.",
+      "const small = await sharp(photo.image_data)\n  .rotate()\n  .resize(240, 150, { fit: 'inside', withoutEnlargement: true })\n  .webp().toBuffer();",
+      "The lab expects a 960 × 600 PNG to yield a 240 × 150 WebP. It compares the original bytes on download and checks an old UUID returns 404.",
+      "photos:116 gallery:33",
+      "photo"
+    ],
+    [
+      "Database",
+      15,
+      "Plan a fourth photo slot",
+      "The owner needs four photos. Identify every layer enforcing three. Try the SQL change only in the disposable database.",
+      "Search the code for remaining, files, parts, free, ids.length, position and messages about three. Use the real constraint name from the catalog.",
+      "Raise the picker count and copy. Adjust Multer files, array count, parts headroom, removed ID length, free slots and the position regex. Preserve 8 MiB per image and thumbnail uniqueness. Make a new migration for a real deployment. Run this example in the lab.",
+      "SELECT conname, pg_get_constraintdef(oid)\nFROM pg_constraint WHERE conrelid='product_photos'::regclass;\n\nBEGIN;\nALTER TABLE product_photos\n  DROP CONSTRAINT product_photos_position_check,\n  ADD CONSTRAINT product_photos_position_check\n    CHECK (position BETWEEN 1 AND 4);\nINSERT INTO product_photos(product_id, position, content_type, image_data)\nSELECT product_id,4,content_type,image_data FROM product_photos\nWHERE position=1 RETURNING position;\nROLLBACK;",
+      "Slot 4 should return once. After rollback confirm positions 1 and 3. Explain why allowing four in the picker alone fails and why slot 5 should fail.",
+      "upload:21 photos:6 photos:35 photos:107 dbphoto:1",
+      "sql"
+    ],
+    [
+      "Full stack",
+      8,
+      "Limit uploads to 2 MiB per photo",
+      "Allow up to three JPEG, PNG or WebP photos as before. Lower the per-file limit to 2 MiB. Run node practice/lab.mjs upload before editing. After the change run the command below.",
+      "Search for 8 * 1024 * 1024 and 8 MiB. Check the React picker, the server limit, its error text and the help text.",
+      "In ProductPhotoPicker use the new limit for each file. In product-photos.js change Multer’s fileSize limit and its 413 message. Leave the count at three. The existing database constraint allows up to 8 MiB. A tighter application limit works without changing existing rows. A requirement to limit direct SQL writes would need its own database change.",
+      "const maxBytes = 2 * 1024 * 1024;\n// React check inside files.some\nfile => !file.size || file.size > maxBytes\n\n// Multer limits in the server file\nfileSize: 2 * 1024 * 1024",
+      "The lab checks the real server middleware only. Test the picker separately by selecting a 3 MiB photo without saving. Expect a client error. A direct upload over the limit should get HTTP 413.",
+      "upload:23 upload:42 photos:6 photos:16 dbphoto:1",
+      "upload 2"
+    ]
+  ],
+  [
+    [
+      "Frontend",
+      4,
+      "Show Free when delivery is zero",
+      "Display Free for a delivery with no fee, while pickup and paid delivery keep their normal amount. Preserve old invoices.",
+      "Inspect payment.delivery_fee. The value may be the string '0.00'.",
+      "Replace the amount expression in the delivery row of PaymentSummary. Use the stored field rather than recalculating the fee in React.",
+      "{payment.fulfillment === 'delivery' &&\n  Number(payment.delivery_fee) === 0\n    ? 'Free'\n    : money(payment.delivery_fee)}",
+      "Check string '0.00', numeric zero, a fee of 60 and pickup. The total must remain identical.",
+      "summary:42 totals:14"
+    ],
+    [
+      "Backend",
+      7,
+      "Offer free delivery from ৳1,000",
+      "Use the subtotal before service charge. Keep the existing 2% service charge and old invoices unchanged.",
+      "calculateTotals uses integer poisha. Compare the subtotal against 100,000 poisha.",
+      "Replace just the delivery calculation. Quote and checkout use the same function. The stored invoice equation remains valid. Check any displayed fee description separately.",
+      "const delivery = subtotal >= 1000 * 100 ? 0 : DELIVERY_FEE * 100;",
+      "৳999.99 should give ৳1,079.99. Two ৳500 items should give ৳1,020.00. Confirm delivery is only charged once below the threshold.",
+      "totals:5 pay:13 delivery:1",
+      "payment"
+    ],
+    [
+      "Debugging",
+      8,
+      "Explain a green Paid badge with wages due",
+      "A worker earned ৳360. Cash paid is ৳120. A successful sandbox test covers the rest. Add an explanatory message without changing wage calculations.",
+      "salaryBalance returns amounts in poisha. The existing status component knows about sandbox; the panel has due and onlineDue.",
+      "In SalaryPayments, next to the calculated balance, show an explanation only outside custom test mode when a test covers current earnings and cash remains. Reuse money. Keep the status, receipt and server logic intact.",
+      "{!test && due > 0 && onlineDue === 0 && (\n  <small>Sandbox test complete. Cash still due {money(due / 100)}.</small>\n)}",
+      "Expect ৳240 still due. The explanation disappears after real cash settlement or new earnings. Custom test mode retains its separate messaging.",
+      "salaryPanel:23 salary:16 salary:181"
+    ]
+  ],
+  [
+    [
+      "Frontend",
+      5,
+      "Edit the exported experience card",
+      "Change the exported caption from Customer rating to Shop rating. Keep the preview, accessible description and PNG consistent.",
+      "Find the code that paints the text. Check if the QR points to a person or an assignment.",
+      "Update the canvas text call and clarify the canvas aria-label in ExperienceCard. Leave the QR payload and ratings data unchanged.",
+      "text('Shop rating', 710, 550, 41, white, 650, 420);",
+      "Download a card with and without ratings. Check the PNG, long shop names and the accessible label. A private history should stay private.",
+      "draw:93 card:46"
+    ],
+    [
+      "Full stack",
+      16,
+      "Add a minimum overall rating",
+      "For person search only, accept an optional integer minRating from 1 through 5. Keep unrated people in the unfiltered list. Exclude them when a minimum is set. Reject the filter in business mode.",
+      "Check the schema refinement and byPerson. Add a parameterized condition before ordering and paging. Use a numeric value from a select control.",
+      "Add the field to the search schema. In refine, destructure minRating and require minRating === undefined in the business branch as well as valid dates. Destructure it in byPerson and append it as $3. Add a person-only select in Directory using search({...filters, minRating: ...}). Send minRating in searchMembers, convert empty selection to undefined and reset it when switching modes.",
+      "// Zod field\nminRating: z.number().int().min(1).max(5).optional(),\n\n// Additional WHERE condition before ORDER BY\nAND ($3::int IS NULL OR (SELECT AVG(w.rating)\n  FROM service_person_work_sessions w\n  WHERE w.service_person_user_id=u.id) >= $3)\n\n// Values for byPerson\n[term, offset, minRating ?? null]\n\n// select onChange, with an empty option for any score\ne => search({ ...filters,\n  minRating: e.target.value ? Number(e.target.value) : undefined })",
+      "Khan returns Asha and Arif without a minimum. At 4 only Asha appears. At 5 neither appears. Use the raw average. Check invalid values, empty selection and mode change. The lab checks the API.",
+      "people:67 people:127 users:10 users:26",
+      "people"
+    ],
+    [
+      "Database",
+      12,
+      "Record when a rating was submitted",
+      "Add a nullable rated_at timestamp, set it in the same conditional UPDATE as rating and explain how you would show it privately to the customer.",
+      "Old ratings have unknown submission times. A default of now() on all existing rows would invent history.",
+      "Try this SQL in the lab. For the real change use a new migration, add rated_at=statement_timestamp() to rateService, keep the existing customer and completion checks, return rated_at and include it in receivedServices. Format it in the customer view only.",
+      "BEGIN;\nALTER TABLE service_person_work_sessions ADD COLUMN rated_at timestamptz;\nUPDATE service_person_work_sessions\nSET rating=4, rated_at=statement_timestamp()\nWHERE customer_user_id=(SELECT id FROM users WHERE email='c@example.test')\n  AND service_person_user_id<>customer_user_id\n  AND work_type='service' AND ended_at<=statement_timestamp()\n  AND rating IS NULL\nRETURNING rating, rated_at;\nROLLBACK;",
+      "Run UPDATE twice inside the same transaction before rollback. Expect one row then zero. Use req.user.sub in the API. Do not send a customer ID from the form.",
+      "ratings:4 ratings:20 stars:15 dbstars:1",
+      "sql"
+    ]
+  ]
+];
+const queries=[
+  [
+    [
+      "Find active, mappable shops",
+      "List names and coordinates for active shops with both coordinates, verified first.",
+      "SELECT name, latitude, longitude, is_verified\nFROM businesses\nWHERE status='active' AND latitude IS NOT NULL AND longitude IS NOT NULL\nORDER BY is_verified DESC, name;",
+      "Lotus East and Lotus West. Lotus Old is suspended."
+    ],
+    [
+      "Filter by a real price",
+      "Find active shops with at least one active product priced between 100 and 200. Then try 200 to 300.",
+      "SELECT b.name\nFROM businesses b\nJOIN products p ON p.business_id=b.id AND p.is_active\nWHERE b.status='active'\nGROUP BY b.id\nHAVING COUNT(*) FILTER (WHERE p.price BETWEEN 100 AND 200)>0;",
+      "Empty at first, then Lotus East. A 50–250 range hides the gap between actual prices."
+    ]
+  ],
+  [
+    [
+      "Count photos even when an item has none",
+      "Return every item, photo count and selected cover position. Keep products with no images.",
+      "SELECT p.name, COUNT(ph.id) AS photos,\n       product_thumbnail(p.id)->>'position' AS cover\nFROM products p LEFT JOIN product_photos ph ON ph.product_id=p.id\nGROUP BY p.id ORDER BY p.name;",
+      "Brush has 0 with no cover. Comb has 2 with cover 1. COUNT(*) would count the left join’s placeholder row."
+    ],
+    [
+      "Test the thumbnail constraint",
+      "Predict what happens if position 3 also becomes the selected cover. Try this in the lab only.",
+      "UPDATE product_photos SET is_thumbnail=true WHERE position=3;",
+      "Expect a unique index violation. The existing chosen cover remains. A real replacement clears the old flag and sets the new one in one transaction."
+    ]
+  ],
+  [
+    [
+      "Audit an invoice",
+      "Join a payment and its order. Show both statuses, the stored total and whether it matches all fee components.",
+      "SELECT o.status AS order_state, t.status AS payment_state, t.method,\n       t.total, t.total=t.subtotal+t.service_charge+t.delivery_fee AS balanced\nFROM transactions t JOIN orders o ON o.id=t.order_id;",
+      "One synthetic pending COD example, total 162, balanced true. These fixture rows illustrate the schema, not a live checkout."
+    ],
+    [
+      "Separate paid from pending",
+      "Group payment attempts by method. Count all attempts, and sum only paid totals, with zero when none are paid.",
+      "SELECT method, COUNT(*) AS attempts,\n       COALESCE(SUM(total) FILTER (WHERE status='paid'),0) AS paid\nFROM transactions GROUP BY method;",
+      "One COD attempt, zero paid. To measure cash only, restrict the method too. Hosted test orders can also have paid status."
+    ]
+  ],
+  [
+    [
+      "Compare public experience and overall score",
+      "Find the Khan workers. Include unrated workers and count visible histories without multiplying sessions.",
+      "SELECT u.full_name, COUNT(w.rating) AS votes, ROUND(AVG(w.rating),1) AS overall,\n  (SELECT COUNT(*) FROM public_service_histories h\n   WHERE h.user_id=u.id) AS visible\nFROM users u LEFT JOIN service_person_work_sessions w\n  ON w.service_person_user_id=u.id\nWHERE u.full_name ILIKE '%Khan' GROUP BY u.id ORDER BY u.full_name;",
+      "Arif has 0 votes, null average, 1 visible. Asha has 2 votes, average 4.0, 1 visible."
+    ],
+    [
+      "Who worked on March 2 in Dhaka?",
+      "Find public workers and their shops on 2 March 2025. Then try 3 March.",
+      "SELECT DISTINCT u.full_name,b.name\nFROM public_service_histories h\nJOIN businesses b ON b.id=h.business_id\nJOIN users u ON u.id=h.user_id\nJOIN service_person_work_sessions w\n  ON w.business_id=h.business_id AND w.service_person_user_id=h.user_id\nWHERE b.status='active' AND u.is_active AND w.ended_at<=statement_timestamp()\n  AND w.ended_at > '2025-03-02 00:00+06'\n  AND w.started_at < '2025-03-03 00:00+06';",
+      "Both Khan workers at Lotus East on March 2. Nobody on March 3. Arif finished exactly at midnight."
+    ]
+  ]
+];
+const walks=[
+  ['GET /api/businesses?area=Banani&limit=50',
+    'Read the URL after Search map. The form uses setParams, so the URL changes first. The effect then fetches data. In the Network tab find data[0].latitude and longitude. The response carries shop data, while the tile requests deliver background images.',
+    'If the server returns an empty array, check the active status, area spelling and product filters. If rows arrive but there are no markers, check null coordinates and the layer redraw. If markers appear on a grey background, inspect tile requests.',
+    'app:241 map:100 map:62 repo:16 map:109'],
+  ['GET /api/businesses/<shop>/products/<product>/photos\nGET /api/businesses/<shop>/products/<product>/photos/3?id=<photo>&download=1',
+    'The first response is JSON. A gallery with positions 1 and 3 can have array indices 0 and 1. Next selects index 1 but downloads position 3. The second response is binary. Inspect Content-Type and Content-Disposition.',
+    'If the list loads but the old download returns 404, check the position and UUID together. If only a pending shop fails, check whether the preview used the authenticated fetch path.',
+    'app:209 gallery:71 gallery:89 photos:107'],
+  ['POST /api/payments/quote\n{"items":[{"productId":"<product UUID>","quantity":2}]}',
+    'For a unit price of 50 the quote includes subtotal "100.00", service_charge "2.00", delivery_fee "60.00" and total "162.00". Find those fields in PaymentSummary. At checkout React sends the total back as expectedTotal and replaces the page if a gateway URL arrives.',
+    'A 409 after quoting can mean the price or stock changed. A 502 when opening the sandbox is a different failure. Use the quote for observation. Submitting checkout can create records even when no money moves.',
+    'app:233 checkout:29 pr:36 pay:49 summary:42'],
+  ['POST /api/service-people/sessions/<session UUID>/rating\n{"rating":4}',
+    'The URL parameter identifies the service, the body contains the score and the bearer session identifies the customer. The route checks the body. In the UPDATE, $1 is the session, $2 the customer and $3 the numeric score. RETURNING sends id and rating back. React calls setSaved and onRated.',
+    'A score of 6 stops at validation with 400. A valid 4 for another customer’s session reaches SQL but updates zero rows and gets 409. The first valid submission gets 200. The lab exercises all three.',
+    'stars:15 services:11 auth:3 ratings:20']
+];
+const get=id=>document.getElementById(id);
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const code=s=>'<pre>'+escapeText(s)+'</pre>';
+const source='https://github.com/RI-Rafi/Business_Listing_CSE470/blob/c9d96685e9a1021280412126683587f9480379df/';
+function links(s){
+  return '<div class="links">'+s.split(' ').map(pair=>{
+    const [id,line]=pair.split(':'), path=files[id];
+    return '<a class="file" href="'+source+path+'#L'+line+'" title="'+path+'" target="_blank" rel="noopener">'+path.split('/').pop()+':'+line+'</a>';
+  }).join('')+'</div>';
+}
+const criteria=['Assigned features','API logic','Error handling','Database design','GitHub contribution','Deployment understanding'];
+// Each card includes a question, explanation, follow-up, file anchors and a source excerpt.
+const faculty=[
+  [
+    [
+      "You click Search map for Banani. Why does search() change the URL instead of directly fetching shops?",
+      "preventDefault stops a page reload. The form state is the draft. setParams puts only nonempty fields in the URL. The effect that depends on params and selectedId reloads the chosen filters. The URL can be reloaded or shared. A separate effect redraws markers when businesses changes.",
+      "Predict the result before touching the code. Typing in this form updates the draft. Submitting commits the filters. Clearing resets both state and URL. Show where all three actions happen.",
+      "map:100 map:62 map:109 map:145",
+      "function search(event) {\n  event.preventDefault();\n  setMoreFilters(false);\n  setParams(Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')));\n}"
+    ],
+    [
+      "Explain every expression here. If only area=Banani is set, what reaches PostgreSQL?",
+      "Object.entries gives key/value pairs. The filter discards empty values. URLSearchParams encodes them, and set adds a limit of 50. apiRequest uses GET by default and supplies the API base. The browser requests /api/businesses?area=Banani&limit=50. Express validates the query. findBusinesses binds area to $3 and limit to $6. The controller responds with {data: businesses}. Destructuring extracts its array.",
+      "Change 50 to 10 in your head. The default of 20 in the route applies only when limit is omitted. The SQL already accepts 10. A separately fetched selected shop can make the displayed total 11.",
+      "map:71 http:36 br:12 bc:33 repo:16",
+      "const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value !== ''));\nquery.set('limit', '50');\nconst { data } = await apiRequest('/businesses?' + query, { signal: controller.signal });\nif (controller.signal.aborted) return;"
+    ],
+    [
+      "Search A finishes after search B. Why should A neither show an error nor hide B’s loading indicator?",
+      "Cleanup aborts the previous controller on a dependency change or unmount. The signal reaches fetch. Both the success and error paths check it. The finally guard prevents an old search from ending the current loading state. A real error is shown in role=alert. A 200 response with an empty array is a successful search with no results.",
+      "For a signed-out read, try GET /api/businesses?limit=101 in a local browser. Zod rejects this with 400 before the query. Unexpected database errors reach next(error) and become a generic 500. DevTools can tell a failed request from an intentional abort.",
+      "map:90 map:74 map:152 validate:1 bc:33 errors:5 http:47",
+      "    } catch (err) {\n      if (!controller.signal.aborted) setError(err.message);\n    } finally {\n      if (!controller.signal.aborted) setLoading(false);\n    }\n  }\n  load();\n  return () => controller.abort();\n}, [params, selectedId]);"
+    ],
+    [
+      "Why use GROUP BY and HAVING for prices? A shop sells items at 50 and 250. Is it a match for 100–200?",
+      "One business may have many products. LEFT JOIN keeps a shop with zero active products when no price filter applies. Grouping the joined rows by the business primary key makes one result per shop. COUNT with FILTER requires one actual matching item if a bound is supplied. Neither 50 nor 250 qualifies.",
+      "The point itself is stored as latitude and longitude, both NUMERIC(9,6), in businesses. Explain why the marker check accepts zero but skips NULL. Use SQL practice to test the price gap.",
+      "repo:30 schema:49 map:111",
+      " GROUP BY b.id\nHAVING ($4::numeric IS NULL AND $5::numeric IS NULL)\n    OR COUNT(*) FILTER (WHERE p.price >= COALESCE($4::numeric, 0)\n                          AND p.price <= COALESCE($5::numeric, 999999999)) > 0\n ORDER BY b.is_verified DESC, b.created_at DESC\n LIMIT $6 OFFSET $7`,"
+    ],
+    [
+      "Show your map contribution and identify a specific improvement after the first version.",
+      "4db3308 added map search and Geoapify geocoding. In 919eaad the map can look up a selected shop outside the current page. Find the selectedId check and the second request. These commits entered main through the map-search and samin_map_fix merges respectively.",
+      "Demonstrate a regression if you remove the extra GET. A shared link to a shop missing from the first results could no longer focus its marker. Show the diff and explain that case in your own words.",
+      "map:76",
+      "let selected = data.find(item => item.id === selectedId);\nif (selectedId && !selected) {\n  // A shared shop can fall outside the map's regular results page.\n  setBusinesses(data);\n  const result = await apiRequest('/businesses/' + encodeURIComponent(selectedId), { signal: controller.signal });\n  if (controller.signal.aborted) return;\n  selected = result.business;\n  items = [selected, ...data];",
+      "919eaad",
+      "4db3308"
+    ],
+    [
+      "Your deployed page loads, but it asks for localhost:5000. Why? How would you fix it?",
+      "The built frontend uses VITE_API_URL or falls back to localhost. On a visitor’s laptop localhost is that laptop. Supply the hosted API URL including /api when building the client, then rebuild and publish. Set CLIENT_URL on Express to the frontend origin so its CORS configuration accepts that origin.",
+      "Inspect Network. If the API returns shop rows but the map background is blank, inspect tile requests separately. An absent VITE_GEOAPIFY_KEY selects OpenStreetMap. A configured key that fails does not trigger automatic fallback. GEOAPIFY_API_KEY is used by server address lookup.",
+      "http:1 apiApp:11 tiles:6 geo:6",
+      "export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';"
+    ]
+  ],
+  [
+    [
+      "Explain how clicking B closes A. What would change if every product had its own boolean state?",
+      "The parent shares one inspection object. Each row compares its product ID to selected. Changing A to B makes A’s comparison false. Clicking B again sets selected to null. With independent booleans several galleries could stay open and each could load files.",
+      "Change the button text for the expanded state. Reuse open and verify aria-expanded still matches. Show the consumers in listed categories and market inventory.",
+      "gallery:38 gallery:49 categories:24 market:94",
+      "export function useItemInspection(businessId, source = 'shop_detail') {\n  const [selected, setSelected] = useState(null);\n  function toggle(productId) {\n    if (selected !== productId && source) {\n      trackShopInteraction(businessId, 'product_inspect', { productId }, source);\n    }\n    setSelected(selected === productId ? null : productId);\n  }\n  return { selected, toggle };\n}"
+    ],
+    [
+      "Why is the second image sometimes requested as /photos/3? Explain how downloading works.",
+      "The metadata endpoint orders records by position. If slot 2 was deleted, array index 1 can refer to position 3. The original file URL includes its current UUID. For a public image, download=1 makes Express send the original bytes with Content-Disposition set by res.attachment. Private previews use a blob URL fetched with authentication.",
+      "Show how uploads differ. productFormData appends repeated photos fields. The browser supplies the multipart boundary. Multer processes the files and Sharp checks that they can be decoded.",
+      "gallery:87 gallery:120 br:44 photos:101 photos:117 upload:4 http:36",
+      "const photos = savedPhotos.filter(photo => !removedIds.includes(photo.id));\nconst index = Math.max(0, photos.findIndex(photo => photo.id === selectedId));\nconst urlFor = photo => photo.preview || `${API_URL}${path}/${photo.position}?id=${photo.id}`;\nconst src = photos.length ? urlFor(photos[index]) : '';\nconst alt = `${product.name}, photo ${index + 1} of ${photos.length}`;"
+    ],
+    [
+      "A 9 MiB image, corrupt PNG and stale removal request fail. At what layers and with which responses?",
+      "The picker rejects oversized files first. If a 9 MiB upload reaches Multer it returns 413. An unreadable image that passes the byte limit fails Sharp decoding with 400. A submitted photo UUID that no longer belongs to the item can cause a 409 during save. Missing or mismatched file IDs on read can return 404.",
+      "Explain the recovery. A failed transaction rolls back item and image edits on one database client. Reopen the item and select current images. A smaller file fixes a size error, but cannot resolve a stale ID.",
+      "photos:12 photos:23 photos:47 photos:87 photos:107",
+      "upload(req, res, async (error) => {\n  if (error) {\n    const tooLarge = error.code === 'LIMIT_FILE_SIZE';\n    return res.status(tooLarge ? 413 : 400).json({\n      message: tooLarge ? 'Each photo must be 8 MiB or smaller.' : 'Submit up to three photos with the item details.',\n    });"
+    ],
+    [
+      "Why use a position, a photo ID and a partial unique index?",
+      "The primary key (product_id, position) prevents duplicate slots. The position CHECK allows 1–3. A new photo can reuse slot 1 but gets a new UUID, so a stale URL carrying its predecessor’s UUID cannot retrieve the replacement. A partial unique index allows at most one selected thumbnail per product.",
+      "Explain the fallback when no flag is true. The SQL function returns the first position. Deleting a product cascades to its photo rows. A fourth slot needs changes to both API limits and database constraints.",
+      "dbphoto:1 dbid:1 dbthumb:1 photos:108",
+      "CREATE TABLE IF NOT EXISTS product_photos (\n  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  position SMALLINT NOT NULL CHECK (position BETWEEN 1 AND 3),\n  content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),\n  image_data BYTEA NOT NULL CHECK (octet_length(image_data) BETWEEN 1 AND 8388608),\n  PRIMARY KEY (product_id, position)\n);"
+    ],
+    [
+      "Show the difference between your original photo implementation and the thumbnail change.",
+      "db2ee91 added photo management and zoomable galleries. fc0c55d added thumbnail selection and generation. Compare the earlier attachment path with the later conditional WebP output. Other contributors subsequently edited this file too.",
+      "Show just the relevant lines with git blame. Explain how a thumbnail preserves bandwidth on the list while an original download preserves the uploaded image.",
+      "photos:117",
+      "if (req.query.size === 'thumbnail' && req.query.download !== '1') {\n  const small = await sharp(photo.image_data).rotate().resize(480, 300, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer();\n  if (!photo.private_preview && req.query.id) res.set('Cache-Control', 'public, max-age=86400');\n  return res.type('image/webp').send(small);",
+      "fc0c55d",
+      "db2ee91"
+    ],
+    [
+      "After redeploying the server, where do uploaded images come from? Why might a thumbnail look stale?",
+      "Multer temporarily holds bytes in memory and the application stores them in PostgreSQL BYTEA. Reconnecting a new server to the same migrated DB preserves them. Sharp produces WebP thumbnails on demand. The public thumbnail response with an ID can be cached for 86400 seconds. Pending previews are private, no-store.",
+      "Check migration state, the photo UUID and the Network response. If the host rejects an upload before Express logs anything, inspect the host’s body limit. Include multipart overhead when allowing up to three 8 MiB files.",
+      "photos:114 photos:64 dbphoto:1",
+      "const photo = result.rows[0];\nif (photo.private_preview) res.set('Cache-Control', 'private, no-store');\nres.set('Cross-Origin-Resource-Policy', 'cross-origin');\nif (req.query.size === 'thumbnail' && req.query.download !== '1') {\n  const small = await sharp(photo.image_data).rotate().resize(480, 300, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer();\n  if (!photo.private_preview && req.query.id) res.set('Cache-Control', 'public, max-age=86400');\n  return res.type('image/webp').send(small);"
+    ]
+  ],
+  [
+    [
+      "Defend the total on an order of two ৳50 products. At which point is stock changed?",
+      "The merchandise subtotal is 10,000 poisha. The service charge is 2% of that, rounded once to 200 poisha. Delivery adds 6,000 poisha, giving ৳162. Cash on delivery confirms the order and deducts stock when placed, while payment remains pending until delivery. A hosted sandbox attempt waits for verification before confirming available stock.",
+      "Change delivery to free at a subtotal of ৳1,000. State the comparison in poisha. A subtotal of 999.99 does not qualify even if fees push the final amount over 1,000.",
+      "totals:5 pay:49 pay:95 pay:146",
+      "export function calculateTotals(items) {\n  const subtotal = items.reduce((sum, item) =>\n    sum + Math.round(Number(item.unit_price) * 100) * item.quantity, 0);\n  const charge = Math.round(subtotal * SERVICE_CHARGE_RATE);\n  const delivery = DELIVERY_FEE * 100;\n  const total = subtotal + charge + delivery;"
+    ],
+    [
+      "A browser returns to /success. Why does your API contact SSLCommerz again?",
+      "The callback supplies transaction references. reconcile looks up missing validation details if needed. verifyPayment obtains a server-side response. matchesPayment checks the accepted status, both IDs, currency, amount and risk. Only matching results reach the paid path. The user can also check a pending attempt by ID.",
+      "Trace the route prefixes. Orders use /api/payments and salaries use /api/payments/salary. Both mount the same sandbox router with different lookup and finish functions. A successful salary test is simulated and leaves real wages due.",
+      "sandbox:16 pr:61 ssl:112 sr:68 salary:240 salary:16",
+      "async function reconcile(payment, valId) {\n  if (payment.status !== 'pending') return payment;\n  const result = valId ? { valId } : await queryPayment(payment.gateway_tran_id);\n  if (result.status === 'pending') return payment;\n  if (result.valId && !await verifyPayment(payment, result.valId)) return payment;\n  return finish(payment, result);"
+    ],
+    [
+      "Compare a changed checkout price, failure to open the gateway and a validation mismatch.",
+      "With a stale expectedTotal the recalculated order is rejected with 409. If the gateway cannot be opened after the pending order was saved, the route closes that attempt as failed and responds 502. A mismatched validation leaves the attempt unconfirmed. It must never trigger a second deduction.",
+      "Point to the catch block in CheckoutPage and the visible error. For pending verification use Check status. A browser redirect or a success label alone is insufficient evidence of payment.",
+      "pr:45 pay:53 checkout:56 checkout:95 sandbox:16",
+      "try {\n  const gatewayUrl = await startPayment(payment, cart, input);\n  res.status(201).json({ id: payment.id, gatewayUrl });\n} catch {\n  await closeAttempt(payment.gateway_tran_id, 'failed');\n  res.status(502).json({ message: 'Could not open SSLCommerz. Try again or choose cash.' });\n}"
+    ],
+    [
+      "Two callbacks arrive together. Show how the database prevents duplicate processing.",
+      "The update matches a specific transaction only while pending. RETURNING supplies a row to one caller. Only that caller runs confirmOrder. The other reads the stored result. Inventory changes and notifications are handled inside a database transaction, so a failure rolls back the database changes.",
+      "Distinguish this guard from locking each product row to protect stock. If a verified online order loses the last available unit before confirmation, the payment can be paid while the order stays pending for resolution.",
+      "pay:194 pay:95 notify:56 tx:25",
+      "const { rows: [paid] } = await db.query(\n  `UPDATE transactions SET status = 'paid', gateway_val_id = $2, updated_at = statement_timestamp()\n   WHERE id = $1 AND status = 'pending' RETURNING *`, [payment.id, valId],\n);\nif (paid) await confirmOrder(db, writer, paid);\nreturn paid ?? (await db.query('SELECT * FROM transactions WHERE id=$1', [payment.id])).rows[0];"
+    ],
+    [
+      "Show which commits cover the original checkout, salaries and the hosted sandbox.",
+      "6f362dd covers checkout and order history. 1b190c6 adds worker payments and private receipts. 95c9f6b integrates the hosted sandbox for orders and salaries. Trace the shared verification route and point to the order and salary tests that accompanied the changes.",
+      "Compare the status saved for an online salary with a hosted order. Explain why a green test badge cannot settle real wages. If asked for evidence, show the relevant hunk in each commit.",
+      "salary:240",
+      "export function finishSandbox(attempt, { status, valId }) {\n  const table = attempt.custom_demo ? 'salary_demos' : 'salary_payments';\n  return withNotificationTransaction(async (db, writer) => {\n    const { rows: [updated] } = await db.query(\n      `UPDATE ${table} SET status=$2, gateway_val_id=$3, updated_at=statement_timestamp()\n       WHERE id=$1 AND status='pending' RETURNING *`, [attempt.id, valId ? 'simulated' : status, valId],\n    );\n    if (updated?.status === 'simulated') {",
+      "95c9f6b",
+      "1b190c6",
+      "6f362dd"
+    ],
+    [
+      "Why could online checkout disappear when you move from localhost to a public host?",
+      "The shared test store is restricted by this project to development on loopback. For a hosted sandbox set the private sandbox store ID and password on Express, enable sandbox mode and supply SERVER_PUBLIC_URL as the public HTTPS API origin without /api. CLIENT_URL points to the frontend. The callback builder appends the payment routes.",
+      "IPN means instant payment notification. A remote gateway must reach the API callback. Distinguish IPN from the browser redirect back to React. A deployment of this implementation still simulates transfers.",
+      "ssl:11 ssl:19 ssl:56 pr:54 sandbox:36",
+      "const client = new URL(env.CLIENT_URL);\nconst local = env.NODE_ENV === 'development' && loopback(client);\nlet credentials = { store_id: env.SSLCOMMERZ_STORE_ID, store_passwd: env.SSLCOMMERZ_STORE_PASSWORD };\nif (!credentials.store_id && !credentials.store_passwd && local && env.SSLCOMMERZ_USE_TESTBOX === 'true') {\n  credentials = testbox;\n}\nif (!credentials.store_id || !credentials.store_passwd) return null;\nconst shared = credentials.store_id.toLowerCase() === testbox.store_id;"
+    ]
+  ],
+  [
+    [
+      "Explain how a worker can have an overall score of 4.0, a card score of 5.0 and only one visible business.",
+      "Asha has a 5 at a public shop and a 3 at a private one. Her overall profile includes both ratings. An experience card summarizes its own business. Public links are built from opted-in histories. The PNG is a snapshot and the QR links to the live user profile.",
+      "Show the separate sources of ratings and experience links. Predict what changes if she makes the public shop private. The overall score remains and the live link to that experience stops working. Someone can keep a previously downloaded PNG.",
+      "users:102 view:21 history:64 card:7 draw:6",
+      "const { rows: [profile] } = await query(\n  `SELECT u.id, u.full_name AS name,\n          (SELECT json_build_object('count', COUNT(*), 'average', ROUND(AVG(rating),1),\n                  'stars', ARRAY[COUNT(*) FILTER (WHERE rating=5), COUNT(*) FILTER (WHERE rating=4),\n                                 COUNT(*) FILTER (WHERE rating=3), COUNT(*) FILTER (WHERE rating=2),\n                                 COUNT(*) FILTER (WHERE rating=1)])\n             FROM service_person_work_sessions\n            WHERE service_person_user_id=u.id AND rating IS NOT NULL) AS ratings,\n          ARRAY(SELECT json_build_object('id', sp.id, 'business', b.name, 'role', sp.service_name)\n                  FROM public_service_histories sp JOIN businesses b ON b.id=sp.business_id\n                 WHERE sp.user_id=u.id AND b.status='active' ORDER BY b.name) AS experience"
+    ],
+    [
+      "Explain this search handler. Why POST, why two possible queries, and why slice at 20?",
+      "A signed-in person can submit an email, so POST avoids putting the search term in the URL. The body selects a person or business query. Business autocomplete can run a second lookup concurrently for shop suggestions. Both full searches request up to 21 rows. The handler sends at most 20, using row 21 to set more.",
+      "Typing waits 220 ms and aborts outdated requests. A matching business can have no published workers. A partial email cannot match by email. To distinguish locations the selected shop’s businessId is sent separately.",
+      "users:90 people:67 people:96 users:26 users:54",
+      "router.post('/search', requireAuth, validate(z.object({ body: search })), async (req, res) => {\n  const filters = req.validated.body;\n  const [{ rows }, businesses] = await Promise.all([\n    filters.mode === 'business' ? byBusiness(filters) : byPerson(filters),\n    filters.suggestBusinesses ? businessSuggestions(filters.term) : undefined,\n  ]);\n  res.set('Cache-Control', 'private, no-store').json({ data: rows.slice(0, 20), more: rows.length > 20, businesses });\n});"
+    ],
+    [
+      "Predict the result for an unsigned caller, a score of six, another customer, then a valid rating submitted twice.",
+      "Without a session requireAuth responds 401. A signed-in score of 6 fails Zod with 400. A different customer updates zero rows and gets 409. The correct customer submitting 4 gets 200 once, then 409. RateService catches errors and displays a message.",
+      "Identify $1 as the completed session ID, $2 as the user from the verified session and $3 as the validated score. Even if someone bypasses the disabled button, the WHERE clause still applies.",
+      "ratings:23 services:11 validate:9 stars:27 stars:53",
+      "const { rows } = await query(\n  `UPDATE service_person_work_sessions SET rating=$3\n    WHERE id=$1 AND customer_user_id=$2 AND service_person_user_id<>$2\n      AND work_type='service' AND ended_at<=statement_timestamp() AND rating IS NULL\n    RETURNING id, rating`,\n  [req.params.id, req.user.sub, req.validated.body.rating],\n);\nif (!rows.length) return res.status(409).json({ message: 'This service is unavailable or already rated. Refresh to see your services.' });\nres.json(rows[0]);"
+    ],
+    [
+      "Why is rating nullable? What prevents someone using a private assignment in business search?",
+      "The score belongs to the completed service session. NULL means no submitted rating. AVG ignores it. The database CHECK restricts the type and range. The conditional update enforces the original customer and one submission. The public_service_histories view limits experience links. Search joins it to work on both user and business IDs.",
+      "Explain why joining only on user_id could reveal work from a hidden shop. A former worker must opt in again. Accepting a new seat clears an older former share through a trigger.",
+      "dbstars:3 ratings:24 view:13 view:21 users:64",
+      "-- A completed service has one customer and at most one rating. Keep the\n-- score anonymous if the customer's account is subsequently deleted.\nALTER TABLE service_person_work_sessions\n  ADD COLUMN IF NOT EXISTS rating smallint\n    CHECK (rating IS NULL OR (work_type = 'service' AND rating BETWEEN 1 AND 5));"
+    ],
+    [
+      "Show how your profile work evolved from a shareable card to finding workers by business and date.",
+      "95c9f6b introduced public profiles, service ratings and the QR card. 9f68bc5 revised sharing actions. 9c95880 added live people search, date filters and public work search. Use the search change to show a UI file, the query, migration 026 and the corresponding tests in the same commit.",
+      "Explain the date overlap in your own words. A shift ending exactly at midnight is excluded from the following day. Show one actual test case in server/test/people-search.test.js.",
+      "users:63",
+      "        AT TIME ZONE 'Asia/Dhaka')::date AS last_day,\n      COUNT(*) FILTER (WHERE w.work_type='service') AS services\n FROM public_service_histories h\n JOIN businesses b ON b.id=h.business_id\n JOIN service_person_work_sessions w\n   ON w.business_id=h.business_id AND w.service_person_user_id=h.user_id\n CROSS JOIN bounds\nWHERE b.status='active' AND POSITION(LOWER($1) IN LOWER(b.name))>0\n  AND ($5::uuid IS NULL OR b.id=$5)\n  AND w.ended_at<=statement_timestamp()\n  AND (bounds.since IS NULL OR w.ended_at>bounds.since)\n  AND (bounds.until IS NULL OR w.started_at<bounds.until)",
+      "9c95880",
+      "9f68bc5",
+      "95c9f6b"
+    ],
+    [
+      "The QR opens on your laptop but fails on a phone. How would you distinguish a bad URL from a hosting issue?",
+      "The URL uses window.location.origin and /people/ plus the worker ID. A card made on localhost tells the phone to contact itself. Generate a fresh card on the reachable site. If the URL is right but a direct page reload gives 404, check whether the static host serves index.html for client routes.",
+      "Open the profile URL in a signed-out browser, then inspect GET /api/users/:id. The public profile route is separate from the signed-in directory. Keep API requests out of the frontend fallback.",
+      "card:9 draw:6 app:199 users:98",
+      "const canvas = useRef(null);\nconst path = '/people/' + person.user_id;\nconst url = window.location.origin + path;\nconst { name, business, role, finishedSeconds, jobs, ratings } = person;\nuseLayoutEffect(() => {\n  drawExperience(canvas.current, person, url);\n}, [person, url]);"
+    ]
+  ]
+];
+const revisions={
+  "9c95880": "9c958801483762d5f025b54ad7af9fc7e838d7fa",
+  "9f68bc5": "9f68bc52e79fad3bc822cbdd467cdd2b16a578e5",
+  "95c9f6b": "95c9f6b87166b53cb4f8ffd071e6afb06f6419c9",
+  "1f51f2f": "1f51f2f69b41f34a26398d6c80dc1321d394388c",
+  "1b190c6": "1b190c6175767d9895c7b9ab37f12f916a9d1c2c",
+  "884eb0b": "884eb0b6675dad5caa634f2cf8bc414f57fbaf10",
+  "6f362dd": "6f362ddac7c234c74a15d73049f484b19b101322",
+  "919eaad": "919eaaddc20fdaa2d1c9e00215bc6621d11336ac",
+  "fc0c55d": "fc0c55dbc92b8a9fa7b958e400916d803777d8fc",
+  "db2ee91": "db2ee91e0f21098e51490e9249aee13fe04a42ee",
+  "4db3308": "4db3308dcec9b17bc7ba6b95bc550cb89317e232"
+};
+const repoUrl='https://github.com/RI-Rafi/Business_Listing_CSE470';
+function evidence(row){
+  const ids=row.slice(5);
+  if(!ids.length)return '';
+  const path=files[row[3].split(':')[0]];
+  const id=ids[0];
+  return '<h3>Demonstrate this in Git</h3><p>From the repository root, inspect the change and check where it was merged. These commands only read history.</p>'+
+    code('git show --stat '+id+'\ngit show '+id+' -- '+path+'\ngit branch --contains '+id)+
+    '<p class="note">The first command shows affected files. The second shows the actual edits. The third lists local branches that include the commit. Press q if Git opens a pager.</p>'+
+    '<div class="links">'+ids.map(hash=>'<a class="file" target="_blank" rel="noopener" href="'+repoUrl+'/commit/'+revisions[hash]+'">View '+hash+' ↗</a>').join('')+'</div>'+
+    '<p class="tip">The feature commits above are recorded under Nimas. Describe the code you personally contributed and acknowledge shared edits. A merge or a line of git blame alone does not establish authorship of an entire file.</p>';
+}
+function oralHelp(){
+  return '<details><summary>How to defend your own code</summary>'+
+    '<p>Start with the user action. Point to a line, name its input, say what changes, then predict what breaks if the line is removed. For API questions, identify the HTTP method, path, input, caller, database operation and response.</p>'+
+    '<p>For a live edit, state one expected result before touching the keyboard. Make the smallest change, show the diff and test a normal case, a boundary and a failure. Finish by explaining every changed line. If you cannot explain a line, mark the answer for review even if the app works.</p>'+
+    '<p>For example, a map limit of 10 needs a client request change. A rule that nobody may request more than 10 also needs server validation. The shared listing endpoint has other callers, so check those before changing its global limit or default.</p>'+
+    links('map:72 br:12 repo:16 listings:132')+'</details>';
+}
+function extraTopic(i){
+  if(i===2)return '<details><summary>Trace a failure through all layers</summary>'+
+    '<p>Follow a signed-in customer submitting a score of 6. The authenticated route passes the input to Zod. validate returns 400 before rateService gets a chance to run. A different customer submitting a valid score reaches the conditional UPDATE and gets 409 when it changes zero rows.</p>'+
+    '<p>For an unexpected server error, the Express error handler logs it and sends a generic message for 500. On a completed HTTP error response, apiRequest checks response.ok and throws. If the network is down, fetch can reject without an HTTP status. The component catches the exception and shows the message. An intentional abort should stay silent.</p>'+
+    links('services:11 validate:9 ratings:20 errors:5 http:47 stars:33 map:91')+'</details>';
+  if(i===4)return '<details><summary>Distinguish your changes from the team merge</summary>'+
+    '<p>The repository records map search in PR #1, listing photos in PR #5, cart and salary work in PR #8 and the sandbox and public profile work in PR #9. Further map changes went through the samin_map_fix merge 3671473. The practice branch starts after these merges, so an empty git diff against main is expected at the starting point.</p>'+
+    code('git log --no-merges --oneline --author=Nimas\ngit log --oneline --follow -- '+files[faculty[section][4][3].split(':')[0]]+'\ngit diff')+
+    '<p>Use git log to find commits and git show to explain one change. git diff shows current unstaged edits in tracked files. A deleted feature branch can still have commits reachable through main.</p></details>';
+  if(i===5)return '<details><summary>Walk through a deployment from this repository</summary>'+
+    '<p>This is a proposed setup. The repository identifies Neon PostgreSQL and local development settings. A live frontend or API hosting provider is unconfirmed.</p>'+
+    '<p><b>1. Install and build.</b> At the repository root run npm ci with build dependencies. Set VITE_API_URL to the public API base including /api and supply the optional VITE_GEOAPIFY_KEY before npm run build. Publish client/dist. Configure the static host to send frontend paths such as /people/ID to index.html on reload.</p>'+
+    '<p><b>2. Configure the Node service.</b> Set NODE_ENV=production, CLIENT_URL to the exact frontend origin, DATABASE_URL, JWT_SECRET and the host’s PORT. Keep database and gateway credentials on the server. Only put browser-visible settings in VITE_ variables. Configure the hosted sandbox separately.</p>'+
+    '<p><b>3. Prepare the intended database.</b> The deployment runs npm run db:migrate against the selected database before serving traffic. The script records applied SQL filenames and also prepares image previews. This writes data. For practice use node practice/lab.mjs sql instead.</p>'+
+    '<p><b>4. Start and verify.</b> npm start launches the Express service. Check GET /api/health. Its SELECT NOW() verifies connectivity, but cannot prove the feature tables exist. Test a real read such as /api/businesses?limit=1, inspect the browser request origin and refresh a profile deep link.</p>'+
+    links('pkg:9 entry:1 http:1 env:4 apiApp:11 migrate:10 health:6 ssl:9')+'</details>';
+  return '';
+}
+const labels=['Trace the code','Viva questions','Live coding','SQL practice','Mock exam','Faculty viva'];
+let section=0,mode=5,index=0,marks={},timer,seconds=0,until;
+try{marks=JSON.parse(localStorage.getItem('ll-viva-1')||'{}')}catch{}
+const key=()=>[section,mode,index].join('-');
+function remember(v){marks[key()]=v;try{localStorage.setItem('ll-viva-1',JSON.stringify(marks))}catch{}}
+const button=(label,action,cls='')=>'<button class="'+cls+'" onclick="'+action+'">'+label+'</button>';
+const tab=(label,action,selected)=>'<button aria-pressed="'+selected+'" onclick="'+action+'">'+label+'</button>';
+function visit(s,m,i=0){
+  section=s;mode=m;index=i;draw();
+}
+function draw(){
+  clearInterval(timer);timer=null;
+  const t=topics[section];
+  get('topics').innerHTML=topics.map((x,k)=>tab('0'+(k+1)+'  '+x.slug,'visit('+k+','+(mode===4?0:mode)+')',mode!==4&&section===k)).join('');
+  get('intro').innerHTML='<h1>'+(mode===4?'Mock exam':t.title)+'</h1><p class="lead">'+(mode===4?'Six viva topics across four features, one live edit and one SQL task.':mode===5?'Explain the excerpt in your own words. Predict what changes if you remove a line.':t.preview)+'</p>';
+  get('modes').innerHTML=[5,0,1,2,3,4].map(k=>tab(labels[k],'visit(section,'+k+')',k===mode)).join('')+
+    '<p class="note">Code links open GitHub at the exam revision. In VS Code press <b>Ctrl + P</b> and type the filename with its line number.</p>';
+  get('page').innerHTML=mode===0?trace(t):mode===4?exam():exercise(t);
+  if(get('clock')) tick();
+}
+function trace(t){
+  const [request,walk,debug,places]=walks[section];
+  return '<div class="box hero"><span class="tag">Your 30-second answer</span><p>'+t.pitch+'</p></div>'+
+    '<details><summary>Start here · How to practise</summary>'+
+    '<p>From the project root run the baseline once. It creates disposable data for the app routes it exercises. No running app, Neon account or payment gateway is needed.</p>'+
+    code('node practice/lab.mjs')+
+    '<p>Spend 25 minutes on one feature. Trace the code for five minutes, answer five questions aloud, make one timed edit and explain a SQL result. Repeat for each feature, then take the mock exam.</p>'+
+    '<p>In VS Code use Ctrl + P for a file and Ctrl + Shift + F for a function. Open Chrome DevTools → Network → Fetch/XHR. Check the request, response and status. Images also appear under Img. Use a test account if you run the normal app. The ordinary dev server still uses your configured database.</p>'+
+    '<p>For every answer give the user action, the code path, one rule enforced on the server and a test that would fail if you broke that rule.</p></details>'+
+    '<details><summary>Follow a request in DevTools</summary>'+code(request)+'<p>'+walk+'</p><p class="tip">'+debug+'</p>'+links(places)+'</details>'+
+    t.steps.map(([title,desc,refs],i)=>'<div class="box step"><span class="num">0'+(i+1)+'</span><div><h3>'+title+'</h3><p>'+escapeText(desc)+'</p>'+links(refs)+'</div></div>').join('')+
+    '<details><summary>Which layer should I edit?</summary><p>Start with App.jsx for the screen. A component owns the current state. apiRequest adds the API base URL and bearer token. Express mounts /api, then a module router matches the URL. Authentication identifies the caller. Validation checks shape and range. The handler enforces permissions and a query reads or changes PostgreSQL.</p>'+
+    '<p>For a visual change start in JSX or CSS. For a rule that must hold across clients change the server. Add a new migration if stored data or a database constraint must change. Test a normal case, a boundary and a rejected case.</p>'+
+    links('app:1 http:36 router:24 auth:3')+'</details>'+
+    '<div class="actions">'+button('Start viva · '+t.q.length+' questions','visit(section,1)','primary')+button('Try a code change','visit(section,2)')+'</div>';
+}
+function tick(){
+  const clock=get('clock');
+  if(!clock)return;
+  if(timer)seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+  clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  if(!seconds&&timer){clearInterval(timer);timer=null;get('start').textContent='Time up';get('start').disabled=true}
+}
+function start(){
+  if(timer){tick();clearInterval(timer);timer=null;get('start').textContent='Resume';return}
+  until=Date.now()+seconds*1000;timer=setInterval(tick,200);get('start').textContent='Pause';
+}
+function clock(s){
+  seconds=s;
+  return '<div class="actions"><span class="clock" id="clock"></span><button id="start" onclick="start()">Start timer</button></div>';
+}
+function reveal(){
+  if(timer)start();
+  get('answer').hidden=false;get('reveal').hidden=true;
+}
+function grade(value){
+  remember(value?'yes':'review');
+  const len=currentSet().length;
+  if(index+1===len) {
+    const next=Array.from({length:len},(_,i)=>i).find(i=>marks[[section,mode,i].join('-')]!=='yes');
+    if(next===undefined){draw();get('card').innerHTML='<h2>Set complete</h2><p>Try another feature or move to the next exercise.</p>'+button('Continue','visit(section,mode===5?2:mode+1)','primary')+button('Repeat set','visit(section,mode)');return}
+    index=next;
+  }else index++;
+  draw();
+}
+function currentSet(){
+  return {1:topics[section].q,2:tasks[section],3:queries[section],5:faculty[section]}[mode];
+}
+function exercise(t){
+  const oral=mode===5,viva=mode===1||oral,live=mode===2;
+  const set=currentSet();
+  const a=set[index],title=live?a[2]:a[0];
+  const checked=set.filter((_,i)=>marks[[section,mode,i].join('-')]==='yes').length;
+  const nav='<div class="navrow"><select aria-label="Choose an exercise" onchange="visit(section,mode,Number(this.value))">'+
+    set.map((x,i)=>{
+      const mark=marks[[section,mode,i].join('-')];
+      return '<option value="'+i+'" '+(index===i?'selected':'')+'>'+(mark==='yes'?'✓ ':mark?'↻ ':'')+(i+1)+'. '+escapeText(oral?criteria[i]:(live?x[2]:x[0]).slice(0,48))+'</option>';
+    }).join('')+'</select><small>'+checked+' / '+set.length+' confident</small></div><progress aria-label="Progress" value="'+checked+'" max="'+set.length+'"></progress>';
+  let content='',answer='';
+  if(oral){
+    content='<div class="note">'+links(a[3].split(' ')[0])+'</div>'+code(a[4])+
+      '<p class="note">Answer aloud first. Point to the deciding line and give a test case.</p>';
+    answer='<p>'+escapeText(a[1])+'</p><p class="tip">'+escapeText(a[2])+'</p>'+links(a[3])+evidence(a);
+  }else if(viva)answer='<p>'+escapeText(a[1])+'</p><p class="tip">'+escapeText(a[2])+'</p>'+links(a[3]);
+  else if(live){
+    content='<p>'+escapeText(a[3])+'</p><details><summary>Hint and files</summary><p>'+escapeText(a[4])+'</p>'+links(a[8])+'</details>';
+    if(a[9])content+='<small>'+(a[9]==='sql'?'Practise inside the disposable database':'Run after editing · expects the new behavior')+'</small>'+code('node practice/lab.mjs '+a[9]);
+    answer='<p>'+escapeText(a[5])+'</p>'+code(a[6])+'<p class="tip">'+escapeText(a[7])+'</p>'+links(a[8]);
+  }else{
+    content='<p>'+escapeText(a[1])+'</p><small>Open a fresh in-memory SQL console from your project root.</small>'+code('node practice/lab.mjs sql')+'<small>End a statement with a semicolon. Type .exit to discard all changes.</small>';
+    answer=code(a[2])+'<p class="tip">'+escapeText(a[3])+'</p>';
+  }
+  return nav+'<div class="box quiz" id="card"><div class="row"><span class="tag">'+(oral?criteria[index]:viva?'Say it aloud':live?a[0]:'Write the SQL')+' · '+(index+1)+' of '+set.length+'</span>'+clock(viva?60:live?a[1]*60:300)+'</div><h2>'+escapeText(title)+'</h2>'+content+
+    '<p><button class="primary" id="reveal" onclick="reveal()">'+(viva?'Compare your answer':live?'Show approach':'Reveal query')+'</button></p>'+
+    '<div class="answer" id="answer" hidden><span class="tag">'+(oral?'Check your reasoning':viva?'Model answer':'Worked solution')+'</span>'+answer+
+    '<p class="note">Could you explain the reason and demonstrate the result without help?</p><div class="actions">'+button('Yes, next',"grade(1)",'primary')+button('Review again','grade(0)')+'</div></div></div>'+
+    '<div class="navrow">'+button('← Previous','visit(section,mode,'+((index+set.length-1)%set.length)+')')+
+    button('Next →','visit(section,mode,'+((index+1)%set.length)+')')+'</div>'+
+    (live?'<div class="tip">Practise on samin_practice. The lab checks server behavior with disposable data. Check visual changes in React separately. Review git diff and undo only your exercise edits before rerunning the original baseline.</div>':'')+
+    (oral?oralHelp()+extraTopic(index):'')+
+    '<small>Self-assessments stay in this browser when local storage is available.</small>';
+}
+function pick(set){return set[Math.floor(Math.random()*set.length)]}
+function exam(){
+  const n=pick([0,1,2,3]),m=(n+1)%4;
+  const round=criteria.map((label,i)=>{
+    const s=(n+i)%topics.length;
+    return [label+' · '+topics[s].slug,faculty[s][i]];
+  });
+  const lab=pick(tasks[n]),sql=pick(queries[m]);
+  return '<div class="box mock"><div class="row"><span class="tag">Practice round · 27 minutes</span>'+clock(1620)+'</div>'+
+    '<h2>Defend six decisions</h2><p>Allow a minute per question. For each, identify the line, explain the reason and predict what happens if you change it. The time limits are for practice.</p><ol>'+
+    round.map(([title,q])=>'<li><b>'+title+'</b><br>'+escapeText(q[0])+code(q[4])+
+      '<details><summary>Check answer</summary><p>'+escapeText(q[1])+'</p><p>'+escapeText(q[2])+'</p>'+links(q[3])+evidence(q)+'</details></li>').join('')+
+    '</ol><h3>Live edit · '+topics[n].slug+' · 16 min</h3><p>'+escapeText(lab[3])+'</p>'+
+    (lab[9]?code('node practice/lab.mjs '+lab[9]):'')+
+    '<details><summary>Check your edit</summary><p>'+escapeText(lab[5])+'</p>'+code(lab[6])+'<p>'+escapeText(lab[7])+'</p>'+links(lab[8])+'</details>'+
+    '<p class="tip">After the edit, explain every changed line and show one failure case. Repeat the exercise if you can run the change but cannot explain it.</p>'+
+    '<h3>Write SQL · '+topics[m].slug+' · 5 min</h3><p>'+escapeText(sql[1])+'</p>'+code('node practice/lab.mjs sql')+
+    '<details><summary>Check SQL</summary>'+code(sql[2])+escapeText(sql[3])+'</details>'+
+    button('New exam','draw()','primary')+'</div>';
+}
+draw();
+</script>
+</html>

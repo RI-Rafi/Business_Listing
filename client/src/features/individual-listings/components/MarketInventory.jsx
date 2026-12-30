@@ -55,6 +55,10 @@ export default function MarketInventory({
     try { const { data } = await apiRequest(`/businesses/${businessId}/market-items/bulk`, { method:'POST', body:JSON.stringify({ items:filled.map((r)=>({name:r.name.trim(),price:Number(r.price),quantity:Number(r.quantity),unit:r.unit}))}) }); setItems(data); setModal(false); stopScan(); setRows(Array.from({length:5},blank)); setError(''); }
     catch(e){setError(e.message);}
   }
+  // Photo edits use PATCH with saved IDs. New uploads go through OwnerProductManager.jsx.
+  // Backend → server/src/modules/businesses/business.controller.js → updateMarketItem
+  // Database → database/migrations/007_product_photo_ids.sql defines the IDs for removal.
+  // Database → database/migrations/008_listing_thumbnails.sql controls the selected cover.
   async function saveEdit(event) { event.preventDefault(); try { const { item }=await apiRequest(`/businesses/${businessId}/market-items/${editingItem.id}`,{method:'PATCH',body:JSON.stringify({name:editingItem.name,price:editingItem.price,quantity:editingItem.stock_quantity,unit:editingItem.quantity_unit,removePhotoIds:editingItem.removedIds.join(','),thumbnail:editingItem.thumbnailChoice})});setItems((a)=>a.map((x)=>x.id===item.id?item:x));setEditingItem(null); }catch(e){setError(e.message);} }
   async function requestItem(item) {
     setError('');

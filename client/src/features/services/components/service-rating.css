@@ -6,6 +6,7 @@
 .rate-service legend { padding: 0; font-size: .88rem; font-weight: 650; }
 .rate-service label { display: inline-block; position: relative; cursor: pointer; }
 .rate-service input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+/* These stars are the interactive rating inputs. drawExperience.js draws the separate star on the PNG. */
 .rate-service label span { display: block; color: #718198; font-size: 1.9rem; width: 2.1rem; line-height: 2.5rem; text-align: center; }
 .rate-service label.filled span { color: #b06300; }
 .rate-service input:focus-visible + span { outline: 2px solid var(--blue); border-radius: .3rem; }

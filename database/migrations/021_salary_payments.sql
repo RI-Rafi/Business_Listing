@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS salary_payments (
   gateway_val_id VARCHAR(50) UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
+  -- Only confirmed cash counts towards wages paid. SSLCommerz success is simulated and requires a validation ID.
   CHECK ((method = 'cash') = (status = 'paid')),
   CHECK ((method = 'sslcommerz') = (gateway_tran_id IS NOT NULL)),
   CHECK (method <> 'sslcommerz' OR status <> 'simulated' OR gateway_val_id IS NOT NULL)

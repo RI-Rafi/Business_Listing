@@ -4,6 +4,8 @@ import { trackShopInteraction } from '../../../api/analytics.js';
 import SavedProductPhotos from './SavedProductPhotos.jsx';
 import './product-photos.css';
 
+// Private previews need a bearer token. Fetch the bytes first, then give <img> a temporary Blob URL.
+// Backend → server/src/modules/businesses/business.repository.js → visibleShopSql controls access to pending shops.
 async function previewUrl(url, signal) {
   const token = localStorage.getItem('local-listing-token');
   const response = await fetch(url, { signal, cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
@@ -30,12 +32,16 @@ function PrivateThumbnail({ url, name }) {
 export function ItemThumbnail({ businessId, product }) {
   const photo = product.thumbnail;
   if (!photo) return null;
+  // size=thumbnail asks Sharp for a smaller WebP preview of the chosen cover.
+  // Database → database/migrations/008_listing_thumbnails.sql selects the cover ID and position.
+  // Backend → server/src/modules/businesses/product-photos.js → getProductPhoto resizes the image on demand.
   const url = `${API_URL}/businesses/${businessId}/products/${product.id}/photos/${photo.position}?id=${photo.id}&size=thumbnail`;
   if (product.private_preview) return <PrivateThumbnail url={url} name={product.name} />;
   return <img className="item-thumbnail" src={url} alt={product.name} loading="lazy" />;
 }
 
 export function useItemInspection(businessId, source = 'shop_detail') {
+  // One selected product ID per page lets opening another item close the previous gallery.
   const [selected, setSelected] = useState(null);
   function toggle(productId) {
     if (selected !== productId && source) {
@@ -52,12 +58,12 @@ export function InspectItemPhotos({ businessId, product, inspection }) {
     <>
       <button type="button" className="category-tab inspect-item-toggle" aria-expanded={open}
         onClick={() => inspection.toggle(product.id)}>Inspect item</button>
-      {open && <ProductPhotoGallery businessId={businessId} product={product} enableMagnifier />}
+      {open && <ProductPhotoGallery businessId={businessId} product={product} />}
     </>
   );
 }
 
-export default function ProductPhotoGallery({ businessId, product, removedIds = [], onRemove, thumbnailChoice, onThumbnail, enableMagnifier = false }) {
+export default function ProductPhotoGallery({ businessId, product, removedIds = [], onRemove, thumbnailChoice, onThumbnail }) {
   const path = `/businesses/${businessId}/products/${product.id}/photos`;
   const [savedPhotos, setPhotos] = useState(null);
   const [error, setError] = useState('');
@@ -68,6 +74,9 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
     const controller = new AbortController();
     const previews = [];
     const { signal } = controller;
+    // GET /photos returns metadata. Each public image loads separately through its src URL.
+    // API → server/src/modules/businesses/business.routes.js maps /photos and /photos/:position.
+    // Backend → server/src/modules/businesses/product-photos.js → listProductPhotos orders rows by position.
     apiRequest(path, { signal })
       .then(async ({ photos }) => {
         for (const photo of photos) {
@@ -78,6 +87,7 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
         if (!signal.aborted) setPhotos(photos);
       })
       .catch(err => { if (!signal.aborted) setError(err.message); });
+    // On close or product change, stop pending requests and release private preview URLs.
     return () => { controller.abort(); previews.forEach(url => URL.revokeObjectURL(url)); };
   }, [path]);
 
@@ -85,8 +95,10 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
   if (!savedPhotos) return <p role="status">Loading photos…</p>;
   if (!savedPhotos.length) return onRemove ? null : <p>No photos for this item yet.</p>;
   const photos = savedPhotos.filter(photo => !removedIds.includes(photo.id));
+  // The array index is zero-based. The database position can skip a slot after a deletion.
+  // Database → database/migrations/007_product_photo_ids.sql supplies the UUID used in ?id= to detect replacements.
   const index = Math.max(0, photos.findIndex(photo => photo.id === selectedId));
-  const urlFor = photo => photo.preview || `${API_URL}${path}/${photo.position}?id=${photo.id}`;
+  const urlFor = photo => photo.preview || `${API_URL}${path}/${photo.position}?id=${photo.id}`;   ////Photo retrieve
   const src = photos.length ? urlFor(photos[index]) : '';
   const alt = `${product.name}, photo ${index + 1} of ${photos.length}`;
 
@@ -98,13 +110,16 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
 
   function navigate(step) {
     setZoom(null);
+    // Adding the length before modulo wraps Previous from the first photo to the last.
     setSelectedId(photos[(index + step + photos.length) % photos.length].id);
   }
 
   function magnify(event) {
-    if (event.pointerType === 'touch') return;
+    // Measure the displayed image so zoom follows the pointer even when the browser scales the photo.
     const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     setZoom({
+      // Scale the preview width and center it on the pointer’s percentage across the original image.
       width: rect.width * 2.5,
       x: (event.clientX - rect.left) / rect.width * 100,
       y: (event.clientY - rect.top) / rect.height * 100,
@@ -117,6 +132,9 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
       {photos.length > 1 && <button type="button" className="category-tab" aria-label="Previous photo" onClick={() => navigate(-1)}>←</button>}
       <span aria-live="polite">{index + 1} / {photos.length}</span>
       {photos.length > 1 && <button type="button" className="category-tab" aria-label="Next photo" onClick={() => navigate(1)}>→</button>}
+      {/* Photo download reuses a private Blob URL or requests the public original with download=1. */}
+      {/* Backend → server/src/modules/businesses/product-photos.js → getProductPhoto sets the filename with res.attachment(). */}
+      {/* Database → database/migrations/006_product_photos.sql defines image_data (original bytes) and content_type. */}
       <a className="text-link" href={photos[index]?.preview || src + '&download=1'} download>Download photo</a>
     </div>
   );
@@ -127,7 +145,7 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
           hasRemovals={removedIds.length > 0} thumbnailChoice={selectedThumbnail} onThumbnail={onThumbnail} />
       ) : (
         <>
-          <button type="button" className={enableMagnifier ? 'photo-preview inspect-photo' : 'photo-preview'} aria-label={`Enlarge ${alt}`} onClick={() => enlarge(photos[index])}>
+          <button type="button" className="photo-preview inspect-photo" aria-label={`Enlarge ${alt}`} onClick={() => enlarge(photos[index])}>
             <img loading="lazy" src={src} alt={alt} />
           </button>
           {controls}
@@ -142,15 +160,18 @@ export default function ProductPhotoGallery({ businessId, product, removedIds = 
           <strong>{product.name}</strong>
           <button type="button" className="category-tab" onClick={() => dialog.current.close()}>Close</button>
         </div>
-        <div className={enableMagnifier ? 'photo-viewer with-magnifier' : 'photo-viewer'}>
+        <div className="photo-viewer">
           <div className="photo-original">
-            <img loading="lazy" src={src} alt={alt} onPointerMove={enableMagnifier ? magnify : undefined}
-              onPointerLeave={enableMagnifier ? () => setZoom(null) : undefined} />
+            <img loading="lazy" src={src} alt={alt} onPointerDown={magnify} onPointerMove={magnify}
+              onPointerLeave={event => {
+                // A touchscreen sends pointerleave as soon as the finger lifts.
+                if (event.pointerType !== 'touch') setZoom(null);
+              }} />
           </div>
-          {enableMagnifier && <div className="photo-zoom-window" aria-hidden="true">
+          <div className="photo-zoom-window" aria-hidden="true">
             {zoom ? <img src={src} alt="" style={{ width: zoom.width, transform: `translate(-${zoom.x}%, -${zoom.y}%)` }} />
-              : <span>Hover over the photo to zoom</span>}
-          </div>}
+              : <span>Hover or tap the photo to zoom</span>}
+          </div>
         </div>
         {controls}
       </dialog>}

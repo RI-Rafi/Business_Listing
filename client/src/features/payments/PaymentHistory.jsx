@@ -39,6 +39,8 @@ function OrderCard({ row, business, onComplete }) {
     if (!window.confirm(`Mark this order as ${pickup ? 'picked up' : 'delivered'}?${confirmCash}`)) return;
     setBusy(true);
     try {
+      // PATCH /api/payments/:id/delivered → completeOrder in server/src/modules/payments/payments.service.js.
+      // For cash on delivery this also records when the shop received the money.
       const result = await apiRequest(`/payments/${row.id}/delivered`, { method: 'PATCH' });
       onComplete({ ...row, order_status: 'delivered', status: cash ? 'paid' : row.status, paid_at: result.paid_at });
     } catch (err) {
@@ -89,6 +91,7 @@ export default function PaymentHistory({ admin = false, user }) {
   const businessPath = shopPage
     ? '/payments/business?businessId=' + encodeURIComponent(params.get('businessId'))
     : '/payments/business';
+  // The server checks access for each view. The customer and shop queries are in server/src/modules/payments/payments.routes.js.
   const path = admin ? '/admin/transactions' : business ? businessPath : '/payments/mine';
   const [businesses, setBusinesses] = useState([]);
   const [filterId, setFilterId] = useState('');

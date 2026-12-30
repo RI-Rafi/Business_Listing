@@ -20,6 +20,7 @@ export function salaryBalance(earned, attempts) {
     if (row.status === 'paid') paid += poisha(row.total);
     if (row.status === 'simulated') tested = Math.max(tested, poisha(row.earned));
   }
+  // Keep these amounts in poisha. Cash reduces due. A successful test reduces only what can be tested again.
   const due = Math.max(0, earned - paid);
   const onlineDue = Math.max(0, earned - Math.max(paid, tested));
   return {
@@ -50,6 +51,7 @@ export async function paymentHistory(id, owner) {
   }));
 }
 
+// A completed attempt creates the employee notification. The timestamp is the receipt time shown by PaymentTime.jsx.
 async function notify(writer, payment, businessName) {
   const cash = payment.status === 'paid';
   await writer.createNotification({
@@ -152,6 +154,7 @@ async function calculateSalary(db, ownerId, { businessId, workerId, month, throu
       ...details, testId: test.id, earned: test.amount, ...salaryBalance(test.amount, []),
     } };
   }
+  // workThrough includes active work up to the cutoff. workReport groups the resulting seconds by Dhaka day and month.
   const work = workThrough(shop.sessions ?? [], shop, cutoff);
   const period = workReport(work, cutoff, true).months.find(m => m.key === month);
   if (!period?.pay) reject('No earnings to pay for this month yet.');
@@ -184,6 +187,7 @@ export function createSalaryPayment(ownerId, input) {
     // Serialize payments before checking the latest amount already paid.
     const { shop, quote: balance } = await calculateSalary(db, ownerId, input, true);
     const { earned } = balance;
+    // Recompute the amount under the lock. A stale checkout or a replaced test balance is rejected with HTTP 409.
     const amount = method === 'cash' ? balance.due : balance.onlineDue;
     if (!amount || amount !== input.expectedAmount || earned !== input.expectedEarned || balance.testId !== input.testId) {
       reject('The balance changed. Refresh employee records and check the amount.');
@@ -194,6 +198,7 @@ export function createSalaryPayment(ownerId, input) {
     }
 
     const gatewayId = method === 'sslcommerz' ? randomBytes(15).toString('hex') : null;
+    // Custom amounts go to salary_demos even when testing cash. They never reduce the calculated wage balance.
     if (balance.testId) {
       const channel = gatewayId ? 'SSLCommerz' : method === 'cash' ? 'Cash salary' : demo.channel;
       const status = gatewayId ? 'pending' : demo?.outcome ?? 'simulated';
@@ -206,6 +211,7 @@ export function createSalaryPayment(ownerId, input) {
       if (status === 'simulated') await notify(writer, payment, shop.name);
       return { payment, shop };
     }
+    // For calculated earnings, confirmed cash is paid immediately. SSLCommerz starts pending and finishSandbox records simulated.
     const status = method === 'cash' ? 'paid' : method === 'demo' ? demo.outcome : 'pending';
     const { rows: [payment] } = await db.query(
       `INSERT INTO salary_payments (business_id, worker_id, work_month, owner_id, earned, total,

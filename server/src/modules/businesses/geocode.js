@@ -3,6 +3,8 @@ import { env } from '../../config/env.js';
 // Rough rectangle around Dhaka: lon1,lat1,lon2,lat2
 const DHAKA_RECT = '90.30,23.68,90.52,23.92';
 
+// Forward geocoding uses the server's GEOAPIFY_API_KEY. The business controllers take only the area
+// from this result, so an approximate address match cannot move the owner's chosen pin.
 export async function geocodeDhaka(address) {
   if (!env.GEOAPIFY_API_KEY || !address || !address.trim()) return null;
   try {

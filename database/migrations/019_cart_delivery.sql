@@ -13,6 +13,7 @@ ALTER TABLE transactions
   DROP CONSTRAINT IF EXISTS transactions_status_check;
 
 ALTER TABLE transactions
+  -- Keep this equation in sync with calculateTotals in server/src/modules/payments/constants.js.
   ADD CONSTRAINT transactions_check CHECK (total = subtotal + service_charge + delivery_fee),
   ADD CONSTRAINT transactions_method_check CHECK (method IN ('cod', 'sslcommerz', 'demo')),
   ADD CONSTRAINT transactions_status_check CHECK (

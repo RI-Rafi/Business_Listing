@@ -9,6 +9,7 @@ ALTER TABLE service_person_work_sessions
 CREATE INDEX IF NOT EXISTS received_services
   ON service_person_work_sessions(customer_user_id, ended_at DESC)
   WHERE work_type = 'service' AND customer_user_id IS NOT NULL;
+-- Unrated sessions have NULL scores. Public averages count only sessions with a submitted rating.
 CREATE INDEX IF NOT EXISTS public_service_ratings
   ON service_person_work_sessions(service_person_user_id, business_id) INCLUDE (rating)
   WHERE rating IS NOT NULL;

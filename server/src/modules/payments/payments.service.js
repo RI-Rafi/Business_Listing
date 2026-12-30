@@ -40,6 +40,7 @@ async function readCart(db, customerId, { items }, lock = false) {
   };
 }
 
+// The preview reads the current catalog without reserving stock. Both paths reuse readCart and calculateTotals.
 export async function quote(customerId, input) {
   const { full_name, email, category, ...cart } = await readCart(pool, customerId, input);
   return { ...cart, rate: SERVICE_CHARGE_RATE, deliveryFee: DELIVERY_FEE,
@@ -48,6 +49,7 @@ export async function quote(customerId, input) {
 
 export function createOrder(customerId, input) {
   return withNotificationTransaction(async (db, writer) => {
+    // At checkout the lock flag adds FOR UPDATE. Hold product rows until the database transaction commits or rolls back.
     const cart = await readCart(db, customerId, input, true);
     const { subtotal, service_charge, delivery_fee, total, business_id, items } = cart;
     const { method, address, city, postcode, phone, demo } = input;
@@ -60,6 +62,7 @@ export function createOrder(customerId, input) {
 
     const status = method === 'demo' ? demo.outcome : 'pending';
     const cancelled = ['failed', 'cancelled'].includes(status);
+    // Save the delivery details, then copy item names and prices into order_items for the invoice.
     const destination = `${address}, ${city} ${postcode}`;
     const { rows: [order] } = await db.query(
       `INSERT INTO orders (customer_id, business_id, subtotal, delivery_fee, total, fulfillment,
@@ -74,6 +77,7 @@ export function createOrder(customerId, input) {
          AS line(product_id uuid, product_name text, quantity int, unit_price numeric)`,
       [order.id, JSON.stringify(items)],
     );
+    // A separate transactions row tracks the payment method and status. The gateway uses its own transaction ID.
     const summary = items.length === 1 ? items[0].product_name :
       `${items[0].product_name.slice(0, 145)} + ${items.length - 1} more`;
     const { rows: [payment] } = await db.query(
@@ -85,6 +89,7 @@ export function createOrder(customerId, input) {
         method === 'sslcommerz' ? randomBytes(15).toString('hex') : null, summary,
         cart.business_name, cart.full_name, phone, demo?.channel],
     );
+    // Confirm cash orders now and collect cash on delivery. Hosted payments wait for finishOrderAttempt.
     if (method === 'cod' || status === 'simulated') await confirmOrder(db, writer, payment);
     return { payment, cart };
   });
@@ -100,6 +105,7 @@ async function confirmOrder(db, writer, payment) {
        JOIN orders o ON o.id = i.order_id JOIN businesses b ON b.id = o.business_id
       WHERE o.id = $1 ORDER BY p.id FOR UPDATE OF p`, [payment.order_id],
   );
+  // A successful sandbox order can change app stock. Check every line before subtracting any quantities.
   const available = items.every(item => item.is_active && item.stock_quantity >= item.quantity);
   if (!available && payment.method !== 'sslcommerz') reject('Insufficient stock.', 409);
   if (available) {
@@ -121,6 +127,7 @@ async function confirmOrder(db, writer, payment) {
   );
 
   const { fulfillment, delivery_address, owner_id } = items[0];
+  // withNotificationTransaction saves buyer and owner notifications in the same transaction as the order changes.
   const data = { businessName: payment.business_name, businessId: payment.business_id, orderId: payment.order_id };
   if (payment.status === 'paid' || payment.status === 'simulated') {
     data.paidAt = payment.updated_at;
@@ -187,6 +194,7 @@ export async function findOrderAttempt({ tranId, id, userId }) {
   return rows[0];
 }
 
+// sandbox.routes.js passes a verified validation ID on success. A failed or cancelled attempt closes the order.
 export function finishOrderAttempt(payment, { status, valId }) {
   if (!valId) return closeAttempt(payment.gateway_tran_id, status);
   return withNotificationTransaction(async (db, writer) => {

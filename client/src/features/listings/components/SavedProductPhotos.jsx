@@ -1,3 +1,6 @@
+// Backend → server/src/modules/businesses/product-photos.js → saveProductWithPhotos applies these choices on save.
+// Database → database/migrations/007_product_photo_ids.sql defines the UUID used for removal.
+// Database → database/migrations/008_listing_thumbnails.sql allows one selected cover per product.
 export default function SavedProductPhotos({ photos, urlFor, onEnlarge, onRemove, hasRemovals, thumbnailChoice, onThumbnail }) {
   return (
     <fieldset className="saved-product-photos">

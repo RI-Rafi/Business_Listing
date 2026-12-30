@@ -18,6 +18,8 @@ export default function SalaryCheckoutPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    // POST /api/payments/salary/quote → server/src/modules/service-people/salary.routes.js → quoteSalary in salary.js.
+    // work-report.js totals the time worked through the review time, including an active shift.
     apiRequest('/payments/salary/quote', {
       method: 'POST', body: JSON.stringify({ businessId, workerId, month }), signal: controller.signal,
     }).then(data => {
@@ -29,6 +31,7 @@ export default function SalaryCheckoutPage() {
   }, [businessId, workerId, month]);
 
   const method = online ? quote?.onlineMode : 'cash';
+  // The quote returns poisha. due is unpaid cash and onlineDue excludes earnings already covered by a test.
   const amount = online ? quote?.onlineDue : quote?.due;
   const test = Boolean(quote?.testId);
   const billing = method === 'sslcommerz' && !quote.testbox;
@@ -40,6 +43,8 @@ export default function SalaryCheckoutPage() {
     setBusy(true);
     setError('');
     try {
+      // Send the review time (through) and expected amounts so the server can check the same period again.
+      // See database/migrations/021_salary_payments.sql for payroll and 022_salary_demos.sql + 023_salary_sandbox.sql for custom tests.
       const payment = await apiRequest('/payments/salary', {
         method: 'POST',
         body: JSON.stringify({
@@ -50,6 +55,7 @@ export default function SalaryCheckoutPage() {
           demo: method === 'demo' ? { channel, outcome: 'simulated' } : undefined,
         }),
       });
+      // Only hosted checkout redirects to SSLCommerz. The return route sends the owner back to this employee's records.
       if (payment.gatewayUrl) {
         window.location.assign(payment.gatewayUrl);
         return;

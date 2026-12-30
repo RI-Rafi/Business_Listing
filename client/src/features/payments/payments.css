@@ -98,6 +98,7 @@
   padding: .32rem .72rem; white-space: nowrap; text-transform: capitalize; vertical-align: middle;
   print-color-adjust: exact;
 }
+/* Shared by order and salary receipts. PaymentSummary.jsx and SalaryPayments.jsx decide when to show the badge. */
 .payment-status.is-paid { color: #05623b; background: #dcf8e9; }
 .payment-status.is-simulated { color: #3f5470; background: #edf2fa; }
 .payment-status.is-pending { color: #825006; background: #fff1cf; }

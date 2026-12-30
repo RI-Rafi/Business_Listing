@@ -7,9 +7,11 @@ import { scoreLabel } from './ServiceRating.jsx';
 export default function ExperienceCard({ person, shareable = false }) {
   const [notice, setNotice] = useState('');
   const canvas = useRef(null);
+  // The card link, clipboard and QR point to the same member profile. A localhost URL only works on the host device.
   const path = '/people/' + person.user_id;
   const url = window.location.origin + path;
   const { name, business, role, finishedSeconds, jobs, ratings } = person;
+  // Draw the card before the browser paints. drawExperience.js controls the exported artwork and work.css sizes the preview.
   useLayoutEffect(() => {
     drawExperience(canvas.current, person, url);
   }, [person, url]);
@@ -17,6 +19,7 @@ export default function ExperienceCard({ person, shareable = false }) {
   async function share(download) {
     setNotice('');
     try {
+      // Encode the current canvas as a PNG in the browser. The file includes the visible work details even for a private history.
       const blob = await new Promise(resolve => canvas.current.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('Image unavailable');
       const file = new File([blob], 'service-experience.png', { type: 'image/png' });
@@ -24,6 +27,7 @@ export default function ExperienceCard({ person, shareable = false }) {
         await navigator.share({ files: [file], title: name + ' · ' + role + ' at ' + business });
         return;
       }
+      // Download directly when requested or when native file sharing is unavailable. Release the temporary URL afterwards.
       const link = document.createElement('a');
       link.download = file.name;
       link.href = URL.createObjectURL(file);

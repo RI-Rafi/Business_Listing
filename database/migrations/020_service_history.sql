@@ -1,6 +1,7 @@
 BEGIN;
 
 ALTER TABLE business_service_people
+  -- Each accepted assignment has its own sharing switch. ServiceHistoryPage.jsx changes it through setVisibility.
   ADD COLUMN IF NOT EXISTS history_public boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS duty_kind text CHECK (duty_kind IN ('store', 'selling')),
   ADD COLUMN IF NOT EXISTS duty_started_at timestamptz;

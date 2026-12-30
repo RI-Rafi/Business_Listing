@@ -13,6 +13,10 @@ export function shopParams(req) {
 // Haircut shops use quantity zero for display-only services in Listed Categories.
 export const listedCategorySql = "(LOWER(TRIM(b.category)) = 'haircut' AND p.stock_quantity = 0)";
 
+// Map search binds user input as parameters below. $1 matches part of a name, category, city or area.
+// $2 and $3 are exact category and area filters, ignoring case. Empty strings disable these filters.
+// With price bounds ($4, $5), HAVING requires at least one active product inside the range.
+// A shop selling only 50 and 300 BDT items must be excluded from a 100–200 BDT search.
 export async function findBusinesses({ search = '', category = '', area = '', minPrice, maxPrice, limit = 20, offset = 0 }, userId = null) {
   const result = await query(
     `SELECT b.id, b.owner_id, b.name, b.slug, b.description, b.category, b.city, b.area, b.address,

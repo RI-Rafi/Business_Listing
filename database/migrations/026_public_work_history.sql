@@ -25,6 +25,7 @@ FOR EACH ROW WHEN (NEW.accepted_at IS NOT NULL)
 EXECUTE FUNCTION clear_former_history_share();
 
 -- Use the same publication rules for profiles, experience cards and search.
+-- The view ID opens /experience/:id. The user_id opens /people/:id and is the ID encoded in the card's profile URL.
 CREATE OR REPLACE VIEW public_service_histories AS
   SELECT sp.id, sp.user_id, sp.business_id, sp.service_name
     FROM business_service_people sp

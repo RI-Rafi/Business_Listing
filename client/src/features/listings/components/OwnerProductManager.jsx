@@ -27,6 +27,8 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
   useEffect(() => {
     if (panel !== 'manage' || loaded) return;
     const controller = new AbortController();
+    // Backend → server/src/modules/businesses/business.controller.js → listMyProducts
+    // Database → database/migrations/008_listing_thumbnails.sql defines product_thumbnail() for this list.
     apiRequest(`/businesses/${businessId}/products`, { signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
@@ -74,6 +76,11 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
     setNotice('');
   }
 
+  // Photo upload starts on submit. POST creates the product and returns its ID, photo count and thumbnail.
+  // API → server/src/modules/businesses/business.routes.js runs requireAuth, readProductPhotos, then createProduct.
+  // Backend → server/src/modules/businesses/business.controller.js checks ownership and calls saveProductWithPhotos.
+  // Database → database/migrations/001_initial_schema.sql defines products.
+  // Database → database/migrations/006_product_photos.sql links each photo to products.id via product_id.
   async function saveNewItem(event) {
     event.preventDefault();
     if (saving) return;
@@ -81,7 +88,7 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
     setError('');
     setNotice('');
     try {
-      const { product } = await apiRequest(`/businesses/${businessId}/products`, {
+      const { product } = await apiRequest(`/businesses/${businessId}/products`, {          ///frontend api calling
         method: 'POST',
         body: productFormData(newItem, newPhotos, newThumbnail),
       });
@@ -93,6 +100,10 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
     } finally { setSaving(false); }
   }
 
+  // PUT sends new files and the UUIDs of removed photos together so the server can save them atomically.
+  // Backend → server/src/modules/businesses/business.controller.js → updateProduct
+  // Backend → server/src/modules/businesses/product-photos.js → saveProductWithPhotos
+  // Database → database/migrations/007_product_photo_ids.sql gives each upload a stable UUID.
   async function saveEdit(event) {
     event.preventDefault();
     if (saving) return;
@@ -154,6 +165,7 @@ export default function OwnerProductManager({ businessId, businessCategory }) {
                   <ProductPhotoGallery businessId={businessId} product={product} removedIds={removedIds}
                     thumbnailChoice={editThumbnail} onThumbnail={setEditThumbnail}
                     onRemove={id => {
+                      // Stage this removal locally. Cancelling the edit leaves the stored photo intact.
                       setRemovedIds(current => [...current, id]);
                       if (editThumbnail === id) setEditThumbnail(null);
                     }} />

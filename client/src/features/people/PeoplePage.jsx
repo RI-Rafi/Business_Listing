@@ -13,6 +13,7 @@ const empty = { mode: 'person', term: '', from: '', to: '' };
 
 function WorkDates({ from, to, onChange }) {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Dhaka' }).format(new Date());
+  // The date filter includes today, so subtract six days for a seven-day window. Keep the button label in sync.
   const weekStart = new Date(today);
   weekStart.setUTCDate(weekStart.getUTCDate() - 6);
   const ranges = [
@@ -64,6 +65,8 @@ function MemberResult({ person, user, search }) {
   </article>;
 }
 
+// POST /api/users/search → server/src/modules/users/users.routes.js → byPerson or byBusiness.
+// See database/migrations/001_initial_schema.sql for users and 026_public_work_history.sql for the public histories view.
 function searchMembers({ filters, offset = 0 }, lookup, signal) {
   const { mode, from, to, shop } = filters;
   return apiRequest('/users/search', {
@@ -88,8 +91,11 @@ function Directory({ user }) {
   const business = mode === 'business';
   const reversed = Boolean(from && to && from > to);
   const value = term.trim();
+  // A profile link copied from this site becomes a user ID before searching. Dates apply only in business mode.
   const lookup = !business && value.startsWith(profileBase) ? value.slice(profileBase.length) : value;
+  // Keep the minimum length in sync with MemberSearchField.jsx, the hint below and the server's search schema.
   const ready = lookup.length >= 2 && !reversed;
+  // Preview five people from the current results. The separate business suggestion limit lives in businessSuggestions on the server.
   const matches = business ? result?.businesses : result?.data.slice(0, 5);
   const previewingPeople = !business && open && matches?.length > 0;
 
@@ -119,6 +125,7 @@ function Directory({ user }) {
 
     // Submit, date changes and pagination run immediately. Cancel both pending
     // timers and in-flight requests as soon as the user edits a search.
+    // Debounce typing by 220 ms so a burst of keystrokes usually sends one request.
     const timer = typing ? setTimeout(load, 220) : undefined;
     if (!typing) load();
     return () => { clearTimeout(timer); controller.abort(); };
@@ -135,6 +142,7 @@ function Directory({ user }) {
     setRequest({ filters: next, save: true, ...options });
   }
 
+  // A person opens a profile. A business ID narrows the query to the selected branch, even when two names match.
   function select(item) {
     if (business) search({ ...filters, term: item.name, shop: item });
     else navigate('/people/' + item.id);
@@ -184,6 +192,7 @@ function PublicProfile({ id, user }) {
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const controller = new AbortController();
+    // GET /api/users/:id is public. The server returns overall ratings plus the histories this member chose to publish.
     apiRequest('/users/' + id, { signal: controller.signal })
       .then(setProfile)
       .catch(err => { if (!controller.signal.aborted) setError(err.message); });

@@ -399,6 +399,7 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 .map-viewport { display: grid; gap: .65rem; padding: .75rem 0; }
 .map-viewport > h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1.1; }
 .map-viewport > [role="alert"] { margin: 0; }
+/* Visitor map in MapPage.jsx. clamp() sets the minimum, preferred height and maximum. Leaflet controls zoom. */
 .map-box { height: clamp(9rem, calc(50dvh - 8rem), 24rem); width: 100%; border-radius: 12px; isolation: isolate; }
 .map-page > h2 { font-size: 1.25rem; margin: .25rem 0 .6rem; }
 .map-results { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
@@ -624,6 +625,7 @@ h1 { font-size: clamp(2.8rem, 6vw, 6rem); letter-spacing: -.065em; line-height: 
 @media (max-width: 760px) {
   .business-location-field { grid-template-columns: minmax(0, 1fr); }
 }
+/* Owner map in BusinessPinMap.jsx. Size this separately from the visitor map above. */
 .business-pin-map { width: 100%; height: clamp(15rem, 40vh, 23rem); border-radius: .65rem; z-index: 0; }
 .device-location-dot { filter: drop-shadow(0 0 2px #173f77); }
 .device-location-control { display: inline-flex; align-items: center; gap: .45rem; }

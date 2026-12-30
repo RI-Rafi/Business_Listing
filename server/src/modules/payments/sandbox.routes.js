@@ -13,8 +13,10 @@ const validationId = z.string().trim().min(1).max(50);
 export function sandboxRoutes({ lookup, finish, redirect }) {
   const router = Router();
 
+  // Both checkouts reuse this function. lookup and finish select the order or salary table.
   async function reconcile(payment, valId) {
     if (payment.status !== 'pending') return payment;
+    // A callback may include val_id. Manual checks look it up by tran_id first. Either path must verify success.
     const result = valId ? { valId } : await queryPayment(payment.gateway_tran_id);
     if (result.status === 'pending') return payment;
     if (result.valId && !await verifyPayment(payment, result.valId)) return payment;
@@ -33,6 +35,7 @@ export function sandboxRoutes({ lookup, finish, redirect }) {
     }
   });
 
+  // IPN is the gateway's server-to-server notification. Only the browser return needs a redirect back to React.
   router.post(['/success', '/ipn', '/fail', '/cancel'], async (req, res) => {
     const ipn = req.path === '/ipn';
     const tran = transactionId.safeParse(req.body?.tran_id);

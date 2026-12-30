@@ -1,3 +1,4 @@
+// CheckoutPage.jsx and SalaryCheckoutPage.jsx share these radio buttons. Each parent submits its own cash method.
 export function PaymentMethods({
   cashLabel, cashDescription, onlineMode, onlineUnavailable, online, setOnline, disabled,
 }) {
@@ -25,6 +26,7 @@ export function SandboxNotice({ testbox, children }) {
   </small>;
 }
 
+// Keep the input names and limits in sync with contactFields in server/src/modules/payments/payment-fields.js.
 export function ContactFields({ phone }) {
   return <div className="delivery-fields">
     <label>Phone number
@@ -42,6 +44,7 @@ export function ContactFields({ phone }) {
   </div>;
 }
 
+// Only the local demo uses this list. SSLCommerz hosts its own payment choices.
 export function DemoMethods({ channel, setChannel }) {
   return <div className="demo-methods">
     <strong>Choose a test payment method</strong>

@@ -93,6 +93,7 @@ export function workReport(sessions, now, owner = false, receiptMonths = []) {
       month.seconds += day.seconds;
       if (owner) {
         // Rate in poisha per hour. Round once per day, then sum the daily amounts.
+        // Example: 1,800 seconds at ৳100/hour contributes 5,000 poisha (৳50) after dividing by 3,600.
         const weighted = (sum, e) => sum + Math.round(Number(e.rate) * 100) * e.seconds;
         day.pay = Math.round(day.entries.reduce(weighted, 0) / 3600);
         month.pay += day.pay;

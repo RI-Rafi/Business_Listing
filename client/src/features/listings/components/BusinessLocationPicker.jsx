@@ -11,6 +11,8 @@ function PinDetails({ pin }) {
       let place;
       try {
         if (key) {
+          // Reverse geocoding turns a pin into a display label. Geoapify calls longitude "lon", Leaflet calls it "lng".
+          // server/src/modules/businesses/geocode.js separately looks up the area from the typed Dhaka address.
           const params = new URLSearchParams({ lat: pin.lat, lon: pin.lng, apiKey: key });
           const response = await fetch('https://api.geoapify.com/v1/geocode/reverse?' + params, { signal: controller.signal });
           if (response.ok) place = (await response.json()).features?.[0]?.properties?.formatted;
@@ -46,6 +48,7 @@ export default function BusinessLocationPicker({ location: pin, invalid, onChang
       {invalid && <small className="pin-error field-wide" id={errorId} role="alert">Choose a map location before saving.</small>}
       {open && <div className="business-pin-editor field-wide">
         <Suspense fallback={<p>Loading map…</p>}>
+          {/* onChange updates businessForm.location in listings/pages/ListingsPage.jsx. No database write occurs here. */}
           <PinMap initial={pin} onConfirm={value => { onChange(value); setOpen(false); }} />
         </Suspense>
       </div>}

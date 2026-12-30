@@ -11,6 +11,7 @@ import { contactFields, demoPayment } from './payment-fields.js';
 import salaryRouter from '../service-people/salary.routes.js';
 
 const router = Router();
+// **** limit max qunatity. Mounted at /api/payments by server/src/routes/index.js. Salary routes add /salary to that prefix.
 router.use('/salary', salaryRouter);
 const quantity = z.number().int().positive().max(2147483647);
 const item = z.object({ productId: z.guid(), quantity });
@@ -19,6 +20,7 @@ const cart = z.object({
   items: z.array(item).min(1).max(100),
   fulfillment,
 });
+// A quote needs just the cart. Submitting an order also requires a method and delivery details.
 const checkout = cart.extend({
   method: z.enum(['cod', 'sslcommerz', 'demo']),
   ...contactFields,
@@ -37,12 +39,14 @@ router.post('/quote', requireAuth, validate(z.object({ body: cart })), async (re
   res.json(await quote(req.user.sub, req.validated.body));
 });
 
+// CheckoutPage.jsx first calls POST /quote. Only POST /checkout creates orders, order_items and transactions.
 router.post('/checkout', requireAuth, validate(z.object({ body: asCart(checkout) })), async (req, res) => {
   const input = req.validated.body;
   const { payment, cart } = await createOrder(req.user.sub, input);
   if (payment.method !== 'sslcommerz') return res.status(201).json({ id: payment.id, status: payment.status });
 
   try {
+    // The pending row exists before we contact SSLCommerz so the callback can find its gateway_tran_id.
     const gatewayUrl = await startPayment(payment, cart, input);
     res.status(201).json({ id: payment.id, gatewayUrl });
   } catch {
@@ -60,6 +64,7 @@ function redirect(res, payment) {
 
 router.use(sandboxRoutes({ lookup: findOrderAttempt, finish: finishOrderAttempt, redirect }));
 
+// updated_at becomes the receipt time when a payment succeeds. Unpaid orders have no paid_at.
 const historyFields = `t.id, t.order_id, t.product_name, t.business_name, t.business_id, t.created_at,
                        CASE WHEN t.status IN ('paid','simulated') THEN t.updated_at END AS paid_at,
                        t.subtotal, t.service_charge, t.delivery_fee, t.total, t.currency,
@@ -104,6 +109,7 @@ router.patch('/:id/delivered', requireAuth, validate(paymentId), async (req, res
   res.json({ status: 'delivered', paid_at: paidAt });
 });
 
+// The invoice ID identifies a transaction. The customer ID comes from requireAuth and limits access to the buyer.
 router.get('/:id/invoice', requireAuth, validate(paymentId), async (req, res) => {
   const { rows } = await query(
     `SELECT ${historyFields}, ${lineItems}, t.customer_name, t.delivery_phone, o.delivery_address

@@ -8,6 +8,7 @@ import { elapsed, timeLabel } from '../workTime.js';
 
 export function SalaryStatus({ salary, showAmount = false }) {
   const { test, due, paid, onlineDue } = salary;
+  // A completed sandbox receipt can show Paid while the employee is still owed cash. Keep the Sandbox only label.
   const sandbox = !test && due > 0 && !onlineDue;
   const complete = test ? test.paid : sandbox || (!due && paid > 0);
   const amount = test ? test.amount : due;
@@ -30,6 +31,7 @@ function SalaryBalance({ person, month, onSaved }) {
   const running = current && (person.duty_kind || person.status === 'busy');
   const target = { businessId: person.business_id, workerId: person.user_id, month: month.key };
   const balance = test ? (test.paid ? 0 : test.amount) : due;
+  // Pay salary opens SalaryCheckoutPage.jsx. Only submitting that page creates a payment attempt.
   const checkout = `/businesses/${person.business_id}/employees/${person.user_id}/salary/${month.key}/checkout`;
   const pending = month.payments.find(p => p.status === 'pending' &&
     (test ? p.id === test.paymentId : !p.custom_demo));
@@ -37,6 +39,8 @@ function SalaryBalance({ person, month, onSaved }) {
   const success = result && (test ? result.id === test.paymentId : !result.custom_demo)
     && ['paid', 'simulated'].includes(result.status);
 
+  // PUT /api/payments/salary/test-balance → server/src/modules/service-people/salary.js → setTestBalance.
+  // The amount is in poisha. database/migrations/024_salary_test_balances.sql stores the setting for this employee and month.
   async function saveBalance(value) {
     if (busy) return;
     setBusy(true);
@@ -56,6 +60,7 @@ function SalaryBalance({ person, month, onSaved }) {
     setBusy(true);
     setError('');
     try {
+      // A pending salary uses the same SSLCommerz verification flow as orders, under the /salary route.
       const { status } = await apiRequest('/payments/salary/' + pending.id + '/check', { method: 'POST' });
       setNotice(status === 'pending' ? 'Still waiting for SSLCommerz. You can retry payment.' : '');
       onSaved();

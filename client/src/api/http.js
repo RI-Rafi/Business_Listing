@@ -37,6 +37,9 @@ async function request(path, options, token) {
     ...options,
     cache: 'no-store',
     headers: {
+      // For FormData, let fetch set multipart/form-data and the boundary separating fields and files.
+      // Product photos → server/src/modules/businesses/product-photos.js parses the files in readProductPhotos.
+      // Database → database/migrations/006_product_photos.sql defines the BYTEA column for the original bytes.
       ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
@@ -45,6 +48,7 @@ async function request(path, options, token) {
 
   const body = await response.json().catch(() => null);
 
+  // fetch resolves even for HTTP 400 or 413. Throw the API message so the form can display it.
   if (!response.ok) {
     const error = Object.assign(new Error(body?.message ?? 'The request could not be completed.'), { status: response.status });
     if (path === '/auth/login' && response.status === 401) error.recoveryTicket = body?.recoveryTicket;

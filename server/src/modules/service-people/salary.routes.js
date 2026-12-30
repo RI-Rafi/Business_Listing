@@ -24,12 +24,14 @@ const salary = target.extend({
 });
 const hosted = { method: z.literal('sslcommerz'), billing: z.object(contactFields).optional() };
 const hasBilling = input => input.method !== 'sslcommerz' || usesTestbox() || input.billing;
+// Each method has its own required fields. For cash the owner must explicitly confirm payment.
 const checkout = z.discriminatedUnion('method', [
   salary.extend({ method: z.literal('cash'), confirmed: z.literal(true) }),
   salary.extend({ method: z.literal('demo'), demo: demoPayment }),
   salary.extend(hosted),
 ]).refine(hasBilling);
 
+// PUT /test-balance changes the displayed test amount. POST / below starts the payment.
 const testBalance = target.extend({ amount: z.int().positive().max(50_000_000).nullable() }); // poisha
 router.put('/test-balance', requireAuth, validate(z.object({ body: testBalance })), async (req, res) => {
   await setTestBalance(req.user.sub, req.validated.body);
@@ -65,6 +67,7 @@ function redirect(res, payment) {
   res.redirect(303, url.toString());
 }
 
+// Reuse the order verification code with salary-specific lookup, receipt and redirect functions.
 router.use(sandboxRoutes({ lookup: findSalaryAttempt, finish: finishSandbox, redirect }));
 
 export default router;

@@ -1,5 +1,7 @@
 BEGIN;
 
+-- orders tracks delivery and order_items stores the invoice lines (001_initial_schema.sql).
+-- This table records the payment attempt. Migration 019 adds delivery to the total and permits local demos.
 CREATE TABLE IF NOT EXISTS transactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id UUID NOT NULL REFERENCES orders(id),
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 CREATE INDEX IF NOT EXISTS transactions_customer_created ON transactions(customer_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS transactions_created ON transactions(created_at DESC);
+-- Allow failed attempts while ensuring only one transaction can be paid per order.
 CREATE UNIQUE INDEX IF NOT EXISTS transactions_one_paid_per_order ON transactions(order_id) WHERE status = 'paid';
 
 COMMIT;

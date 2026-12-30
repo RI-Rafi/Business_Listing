@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS businesses (
   email VARCHAR(255),
   address TEXT,
   city VARCHAR(100),
+  -- Owner-selected map pin in decimal degrees. NUMERIC(9, 6) allows six digits after the decimal point.
+  -- MapPage.jsx skips pins with missing coordinates. New submissions must pass validLocation in business.controller.js.
   latitude NUMERIC(9, 6),
   longitude NUMERIC(9, 6),
   logo_url TEXT,

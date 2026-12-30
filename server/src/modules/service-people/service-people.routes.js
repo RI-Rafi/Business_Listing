@@ -9,6 +9,7 @@ import { getServicePeople, configureServicePeople, assignServicePerson, acceptSe
 const router = Router();
 const person = z.object({ id: z.guid() });
 router.get('/service-people/received', requireAuth, receivedServices);
+// The URL identifies the session. requireAuth supplies the customer ID and Zod checks the score before rateService runs.
 router.post('/service-people/sessions/:id/rating', requireAuth, validate(z.object({
   params: person, body: z.object({ rating: z.number().int().min(1).max(5) }),
 })), rateService);
@@ -16,6 +17,7 @@ router.get('/service-people/history', requireAuth, myHistory);
 router.patch('/service-people/history/:businessId/visibility', requireAuth, validate(z.object({
   params: z.object({ businessId: z.guid() }), body: z.object({ visible: z.boolean() }),
 })), setFormerVisibility);
+// Public visitors can read shared work. publicExperience in work-history.js checks the published histories view.
 router.get('/service-people/:id/experience', validate(z.object({ params: person })), publicExperience);
 router.patch('/service-people/:id/visibility', requireAuth, validate(z.object({
   params: person, body: z.object({ visible: z.boolean() }),

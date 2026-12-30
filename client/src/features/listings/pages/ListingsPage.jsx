@@ -176,6 +176,7 @@ export default function ListingsPage({ directory = false, user }) {
 
   const [pinMissing, setPinMissing] = useState(false);
 
+  // Both forms focus the picker if no pin was confirmed. The server checks the numeric ranges independently.
   function hasBusinessLocation(form) {
     if (businessForm.location) return true;
     setPinMissing(true);
@@ -190,6 +191,8 @@ export default function ListingsPage({ directory = false, user }) {
     setError('');
     try {
       rememberCategory(businessForm.category);
+      // POST /api/businesses includes location: { lat, lng }. Follow server/src/modules/businesses/business.routes.js
+      // → createBusiness in business.controller.js → businesses.latitude and longitude in database/migrations/001_initial_schema.sql.
       const { business: created } = await apiRequest('/businesses', { method: 'POST', body: JSON.stringify(await businessPayload(businessForm)) });
       let invitationError = '';
       try {
@@ -210,6 +213,7 @@ export default function ListingsPage({ directory = false, user }) {
     if (!hasBusinessLocation(event.currentTarget)) return;
     setError('');
     try {
+      // PUT /api/businesses/:businessId sends the same location object to updateBusiness in business.controller.js.
       const { business: updated } = await apiRequest(`/businesses/${business.id}`, { method: 'PUT', body: JSON.stringify(await businessPayload(businessForm)) });
       setBusiness(updated); setMyBusinesses((current) => current.map((item) => item.id === updated.id ? updated : item)); setAllBusinesses((current) => current.map((item) => item.id === updated.id ? updated : item)); setEditing(false); setNotice('Business profile updated.');
       rememberCategory(updated.category);
@@ -267,6 +271,7 @@ export default function ListingsPage({ directory = false, user }) {
     const uploaded = item.logo_url?.startsWith(`/businesses/${item.id}/images/`) || item.logo_url?.startsWith('data:');
     setBusinessForm({
       name: item.name, category: item.category, city: item.city, address: item.address,
+      // Convert the database fields back to the numeric pin object expected by BusinessLocationPicker.jsx.
       location: item.latitude != null && item.longitude != null
         ? { lat: Number(item.latitude), lng: Number(item.longitude) } : undefined,
       description: item.description, photo: uploaded ? undefined : item.logo_url || '',

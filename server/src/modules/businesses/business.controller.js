@@ -32,6 +32,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function listBusinesses(request, response, next) {
   try {
+    // business.repository.js filters the rows in PostgreSQL. MapPage.jsx uses the same data for cards and pins.
     const businesses = await findBusinesses(request.validated.query, request.user?.sub);
     response.json({ data: businesses });
   } catch (error) {
@@ -39,6 +40,7 @@ export async function listBusinesses(request, response, next) {
   }
 }
 
+// Build both dropdowns from active listings. DISTINCT gives one option per category or nonempty area.
 export async function getFilterOptions(request, response, next) {
   try {
     const { rows } = await query(`SELECT
@@ -58,6 +60,7 @@ export async function listMyBusinesses(request, response, next) {
   } catch (error) { next(error); }
 }
 
+// MapPage.jsx requests a specific shop here when its shared ID falls outside the current results.
 export async function getBusiness(request, response, next) {
   try {
     const { businessId } = request.params;
@@ -81,6 +84,8 @@ export async function getBusiness(request, response, next) {
   } catch (error) { next(error); }
 }
 
+// POST and PUT reject missing pins, numeric strings and out-of-range coordinates with HTTP 400.
+// The picker sends { lat, lng } as JSON numbers. Zero is valid on either axis.
 function validLocation(pin) {
   return pin != null && (Number.isFinite(pin.lat) && Math.abs(pin.lat) <= 90 &&
     Number.isFinite(pin.lng) && Math.abs(pin.lng) <= 180);
@@ -112,6 +117,8 @@ export async function createBusiness(request, response, next) {
     }
     const slugBase = name.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 140) || 'business';
     const slug = `${slugBase}-${randomUUID().slice(0, 8)}`;
+    // On create, $10 is the optional area from the address. $11 and $12 are the owner's confirmed lat and lng.
+    // New shops start pending and appear in the public map search once active.
     const geo = String(city).toLowerCase() === 'dhaka' ? await geocodeDhaka(address) : null;
     const result = await query(
       `INSERT INTO businesses AS b (owner_id, name, slug, category, description, city, address, logo_url, website_url, area, latitude, longitude, status, service_person_required, service_seat_count, cover_image_url, logo_preview, booking_response_seconds)
@@ -137,6 +144,8 @@ export async function updateBusiness(request, response, next) {
     }
     const geo = String(city).toLowerCase() === 'dhaka' ? await geocodeDhaka(address) : null;
     const result = await query(
+      // On edit, COALESCE keeps the previous area if lookup fails. $9 and $10 always use the submitted pin.
+      // The WHERE clause checks both the business ID and the authenticated owner's ID.
       `UPDATE businesses AS b SET name=$1, category=$2, description=$3, city=$4, address=$5, website_url=$7,
               logo_url=CASE WHEN $15 THEN $6 ELSE logo_url END,
               logo_preview=CASE WHEN $15 THEN $16 ELSE logo_preview END,
@@ -217,6 +226,7 @@ export async function listMyProducts(request, response, next) {
   } catch (error) { next(error); }
 }
 
+// requireAuth identifies the caller. This controller checks that the caller owns the target shop.
 export async function createProduct(request, response, next) {
   try {
     if (!(await ownedBusiness(request.params.businessId, request.user.sub))) return response.status(404).json({ message: 'Business not found.' });
@@ -227,6 +237,7 @@ export async function createProduct(request, response, next) {
       return response.status(400).json({ message: 'Enter a product name, a valid price, and a whole-number quantity.' });
     }
     const slugBase = name.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 140) || 'item';
+    // RETURNING id gives saveProductWithPhotos the parent key for every file in request.files.
     const result = await saveProductWithPhotos(
       `INSERT INTO products (business_id, name, slug, description, price, stock_quantity, category)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -299,6 +310,7 @@ export async function updateProduct(request, response, next) {
        RETURNING id, name, description, price, stock_quantity, category, created_at`,
       [name.trim(), description.slice(0, 2000), parsedPrice, parsedStock, category.slice(0, 100), request.params.productId, request.params.businessId],
       request.files,
+      // Multer puts these text fields in request.body and the uploaded files in request.files.
       request.body.removePhotoIds, request.body.thumbnail,
       {
         onSaved: async (client, product) => {

@@ -29,6 +29,7 @@
 .people-range input { display: block; margin-top: .3rem; font: inherit; font-weight: 500; }
 .people-query { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; }
 .people-query .button { white-space: nowrap; }
+/* The dropdown is rendered by MemberSearchField.jsx. PeoplePage.jsx controls how many people it previews. */
 .people-suggestions {
   grid-column: 1 / -1; margin: 0; padding: .25rem;
   list-style: none; background: white; border: 1px solid var(--line); border-radius: .9rem;

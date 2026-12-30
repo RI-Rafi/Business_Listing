@@ -15,6 +15,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
 
   useEffect(() => {
     const start = startingPin.current;
+    // This is the owner's map. An existing pin sets the starting view, otherwise use the Dhaka overview.
     const map = L.map(container.current).setView(start || DHAKA_CENTER, start ? 16 : 12);
     mapRef.current = map;
     addBusinessMapTiles(map);
@@ -22,6 +23,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
     let marker;
     let deviceDot;
     let watchId;
+    // Map clicks and dragend both update the same draft. wrap() puts longitude back in range after panning.
     function place(point) {
       if (marker) marker.setLatLng(point);
       else {
@@ -36,6 +38,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
       setHint('Drag the pin or tap the map to move it.');
     }
     map.on('click', event => place(event.latlng));
+    // If device location fails, keep a manually placed pin or restore the saved one. Tapping still works.
     function locationFailed() {
       if (!active) return;
       deviceDot?.remove();
@@ -47,6 +50,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
       else setHint('Tap the map to place the pin.');
     }
     if (navigator.geolocation) {
+      // The browser supplies device coordinates. The blue dot can move without moving an already placed pin.
       watchId = navigator.geolocation.watchPosition(({ coords }) => {
         if (!active) return;
         const point = [coords.latitude, coords.longitude];
@@ -68,6 +72,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
     }
     return () => {
       active = false;
+      // Stop tracking when the picker closes so callbacks cannot keep updating a removed map.
       if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
       map.remove();
       mapRef.current = null;
@@ -81,6 +86,7 @@ export default function BusinessPinMap({ initial, onConfirm }) {
         onClick={() => mapRef.current?.setView(devicePoint, 16, { animate: false })}>Show my location</button>}
       {locationUnavailable && <small>Your device location is unavailable.</small>}
       <small role="status">{hint}</small>
+      {/* Confirm sends { lat, lng } to BusinessLocationPicker. ListingsPage.jsx saves it on form submission. */}
       <button type="button" className="button button-small" disabled={!draft} onClick={() => onConfirm(draft)}>Use this location</button>
     </>
   );
