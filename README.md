@@ -1,6 +1,6 @@
 # Local Listing — Business Listing Platform
 
-A React, Express, and PostgreSQL starter for the CSE470 business-listing project. It supports the domain described in the functional requirements: customer and business accounts, virtual shops, product listings, service bookings, reviews, bookmarks, orders, notifications, and chat.
+A React, Express, and PostgreSQL starter for the business-listing project (later named Local Listing). It supports the domain described in the functional requirements: customer and business accounts, virtual shops, product listings, service bookings, reviews, bookmarks, orders, notifications, and chat.
 
 ## Stack
 
